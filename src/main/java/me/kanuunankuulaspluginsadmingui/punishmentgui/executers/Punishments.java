@@ -42,85 +42,114 @@ public class Punishments {
 
         player.closeInventory();
 
-        String command = "";
+        StringBuilder commandBuilder = new StringBuilder();
         String reasonString = session.getCombinedReasons();
+        String duration = "";
 
+        if (session.punishmentType.equals("TEMPBAN") || session.punishmentType.equals("MUTE")) {
+            duration = session.getCalculatedDuration();
+        } else if (session.punishmentType.equals("BAN")) {
+            duration = "Permanent";
+        } else if (session.punishmentType.equals("KICK")) {
+            duration = "No Duration";
+        } else if (session.punishmentType.equals("UNBAN")) {
+            duration = "No Duration";
+            reasonString = "Unbanned; No reason required";
+        }
+
+        boolean hasPermission = true;
         switch (session.punishmentType) {
             case "KICK":
                 if (!player.hasPermission("punishmentsystem.kick")) {
-                    player.sendMessage("Lacking permissions for this command");
+                    player.sendMessage("§cLacking permissions for this command");
+                    hasPermission = false;
                     break;
                 }
-                command = "kick " + session.targetPlayer + " " + reasonString;
+                commandBuilder.append("kick ").append(session.targetPlayer).append(" ").append(reasonString);
                 break;
             case "BAN":
                 if (!player.hasPermission("punishmentsystem.ban")) {
-                    player.sendMessage("Lacking permissions for this command");
+                    player.sendMessage("§cLacking permissions for this command");
+                    hasPermission = false;
                     break;
                 }
-                command = "ban " + session.targetPlayer + " " + reasonString;
+                commandBuilder.append("ban ").append(session.targetPlayer).append(" ").append(reasonString);
                 break;
             case "TEMPBAN":
                 if (!player.hasPermission("punishmentsystem.tempban")) {
-                    player.sendMessage("Lacking permissions for this command");
+                    player.sendMessage("§cLacking permissions for this command");
+                    hasPermission = false;
                     break;
                 }
-                command = "tempban " + session.targetPlayer + " " + session.getCalculatedDuration() + " " + reasonString;
+                commandBuilder.append("tempban ").append(session.targetPlayer).append(" ")
+                        .append(duration).append(" ").append(reasonString);
                 break;
             case "MUTE":
                 if (!player.hasPermission("punishmentsystem.mute")) {
-                    player.sendMessage("Lacking permissions for this command");
+                    player.sendMessage("§cLacking permissions for this command");
+                    hasPermission = false;
                     break;
                 }
-                command = "tempmute " + session.targetPlayer + " " + session.getCalculatedDuration() + " " + reasonString;
+                if (!builtInSystemActive) {
+                    commandBuilder.append("mute ").append(session.targetPlayer).append(" ")
+                            .append(duration).append(" ").append(reasonString);
+                } else {
+                    commandBuilder.append("tempmute ").append(session.targetPlayer).append(" ")
+                            .append(duration).append(" ").append(reasonString);
+                }
                 break;
             case "UNBAN":
                 if (!player.hasPermission("punishmentsystem.unban")) {
-                    player.sendMessage("Lacking permissions for this command");
+                    player.sendMessage("§cLacking permissions for this command");
+                    hasPermission = false;
                     break;
                 }
-                command = "pardon " + session.targetPlayer;
+                commandBuilder.append("pardon ").append(session.targetPlayer);
                 break;
-
         }
 
+        if (!hasPermission) {
+            cleanupPlayerPageData(player);
+            return;
+        }
+
+        String command = commandBuilder.toString();
         if (!command.isEmpty()) {
-            String finalCommand = command;
+            String commandKey = player.getName() + ":" + command;
+            guiOriginatedCommands.add(commandKey);
+
+            String finalDuration = duration;
+            String finalReasonString = reasonString;
+            String staffName = player.getName();
+
+            FoliaUtils.runAsync(getInstance(), () -> {
+                try {
+                    logPunishment(session.targetPlayer, session.punishmentType, finalReasonString, finalDuration, staffName);
+                    getPluginLogger().info("Logged GUI punishment by " + staffName + " against " + session.targetPlayer);
+                } catch (Exception logError) {
+                    getPluginLogger().warning("Error logging GUI punishment: " + logError.getMessage());
+                }
+            });
+
             FoliaUtils.runGlobalTask(getInstance(), () -> {
                 try {
-                    player.sendMessage(ChatColor.YELLOW + "Executing: " + finalCommand);
+                    player.sendMessage(ChatColor.YELLOW + "Executing: " + command);
 
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), finalCommand);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+
                     player.sendMessage(ChatColor.GREEN + "Punishment executed!");
+
+                    FoliaUtils.runAsyncLater(getInstance(), () -> {
+                        guiOriginatedCommands.remove(commandKey);
+                    }, 2, java.util.concurrent.TimeUnit.SECONDS);
+
                 } catch (Exception e) {
                     player.sendMessage(ChatColor.RED + "Error executing punishment: " + e.getMessage());
+                    guiOriginatedCommands.remove(commandKey);
                 }
             });
         }
 
-        
-        // reminder for me in the future: Uncommenting this will casue the plugin to add to the punishment record twice the thing. :)
-        String duration = "";
-        if (session.punishmentType.equals("TEMPBAN") || session.punishmentType.equals("MUTE")) {
-            duration = session.getCalculatedDuration();
-//            logPunishment(session.targetPlayer, session.punishmentType, reasonString, duration, player.getName());
-        } else if (session.punishmentType.equals("BAN")) {
-            duration = "Permanent";
-//            logPunishment(session.targetPlayer, session.punishmentType, reasonString, duration, player.getName());
-        } else if (session.punishmentType.equals("KICK")) {
-            duration = "No Duration";
-//            logPunishment(session.targetPlayer, session.punishmentType, reasonString, duration, player.getName());
-        } else if (session.punishmentType.equals("UNBAN")) {
-            duration = "No Duration";
-            String reasonString2 = "Unbanned; No reason required";
-//            logPunishment(session.targetPlayer, session.punishmentType, reasonString2, duration, player.getName());
-        }
-
-
-
-
         cleanupPlayerPageData(player);
-
     }
-
 }

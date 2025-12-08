@@ -1,5 +1,5 @@
 name: PunishmentSystem
-version: 1.0.5
+version: 1.0.6
 description: Custom Ban GUI with Essentials integration
 author: Kanuunankuula [If_Master]
 main: me.kanuunankuulaspluginsadmingui.punishmentgui.PunishmentGuiPlugin
@@ -13,56 +13,56 @@ commands:
     usage: /<command> [player]
     permission: punishmentsystem.use
     aliases: [ bgui, banguio, punish ]
-  ban:
-    description: Permanently ban a player
-    usage: /<command> <player> [reason]
-    permission: punishmentsystem.ban
-  tempban:
-    description: Temporarily ban a player
-    usage: /<command> <player> <duration> [reason]
-    permission: punishmentsystem.tempban
-  unban:
-    description: Unban a player
-    usage: /<command> <player>
-    permission: punishmentsystem.unban
-    aliases: [pardon]
-  mute:
-    description: Permanently mute a player
-    usage: /<command> <player> [reason]
-    permission: punishmentsystem.mute
-  tempmute:
-    description: Temporarily mute a player
-    usage: /<command> <player> <duration> [reason]
-    permission: punishmentsystem.mute
-  unmute:
-    description: Unmute a player
-    usage: /<command> <player>
-    permission: punishmentsystem.unmute
-  kick:
-    description: Kick a player from the server
-    usage: /<command> <player> [reason]
-    permission: punishmentsystem.kick
-  banip:
-    description: Ban an IP address
-    usage: /<command> <player|ip> [reason]
-    permission: punishmentsystem.banip
-  ban-ip:
-    description: Ban an IP address
-    usage: /<command> <player|ip> [reason]
-    permission: punishmentsystem.banip
-  unbanip:
-    description: Unban an IP address
-    usage: /<command> <player|ip>
-    permission: punishmentsystem.unbanip
-    aliases: [pardon-ip]
-  banlist:
-    description: View the list of banned players
-    usage: /<command>
-    permission: punishmentsystem.banlist
-  mutelist:
-    description: View the list of muted players
-    usage: /<command>
-    permission: punishmentsystem.mutelist
+#  ban:
+#    description: Permanently ban a player
+#    usage: /<command> <player> [reason]
+#    permission: punishmentsystem.ban
+#  tempban:
+#    description: Temporarily ban a player
+#    usage: /<command> <player> <duration> [reason]
+#    permission: punishmentsystem.tempban
+#  unban:
+#    description: Unban a player
+#    usage: /<command> <player>
+#    permission: punishmentsystem.unban
+#    aliases: [pardon]
+#  mute:
+#    description: Permanently mute a player
+#    usage: /<command> <player> [reason]
+#    permission: punishmentsystem.mute
+#  tempmute:
+#    description: Temporarily mute a player
+#    usage: /<command> <player> <duration> [reason]
+#    permission: punishmentsystem.mute
+#  unmute:
+#    description: Unmute a player
+#    usage: /<command> <player>
+#    permission: punishmentsystem.unmute
+#  kick:
+#    description: Kick a player from the server
+#    usage: /<command> <player> [reason]
+#    permission: punishmentsystem.kick
+#  banip:
+#    description: Ban an IP address
+#    usage: /<command> <player|ip> [reason]
+#    permission: punishmentsystem.banip
+#  ban-ip:
+#    description: Ban an IP address
+#    usage: /<command> <player|ip> [reason]
+#    permission: punishmentsystem.banip
+#  unbanip:
+#    description: Unban an IP address
+#    usage: /<command> <player|ip>
+#    permission: punishmentsystem.unbanip
+#    aliases: [pardon-ip]
+#  banlist:
+#    description: View the list of banned players
+#    usage: /<command>
+#    permission: punishmentsystem.banlist
+#  mutelist:
+#    description: View the list of muted players
+#    usage: /<command>
+#    permission: punishmentsystem.mutelist
 
 permissions:
   punishmentsystem.history:

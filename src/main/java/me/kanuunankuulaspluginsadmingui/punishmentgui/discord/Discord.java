@@ -1363,10 +1363,20 @@ public class Discord {
         discordBotId = getInstance().getConfig().getString("discord.bot-id", "");
 
         if (discordActive) {
-            if (discordBotToken.isEmpty() || discordBotToken.contains("YOUR_BOT_TOKEN_HERE") ||
-                    discordChannelId.isEmpty() || discordChannelId.contains("YOUR_CHANNEL_ID_HERE")) {
-                getPluginLogger().warning("Discord integration is enabled but bot token or channel ID is not configured!");
+            if (discordBotToken == null ||
+                    discordBotToken.isEmpty() ||
+                    discordBotToken.contains("YOUR_BOT_TOKEN_HERE") ||
+                    discordBotToken.contains("your_bot_token") ||
+                    discordBotToken.length() < 50 ||
+                    discordChannelId == null ||
+                    discordChannelId.isEmpty() ||
+                    discordChannelId.contains("YOUR_CHANNEL_ID_HERE") ||
+                    discordChannelId.contains("your_channel_id")) {
+
+                getPluginLogger().warning("Discord integration is enabled but bot token or channel ID is not configured properly!");
+                getPluginLogger().warning("Please configure your Discord settings in config.yml");
                 discordActive = false;
+                discordEnabled = false;
             } else {
                 getPluginLogger().info("Discord integration reloaded and active");
                 if (discordScheduler == null || discordScheduler.isShutdown()) {
@@ -1376,12 +1386,12 @@ public class Discord {
             }
         } else {
             getPluginLogger().info("Discord integration is disabled");
+            discordEnabled = false;
             if (discordScheduler != null && !discordScheduler.isShutdown()) {
                 discordScheduler.shutdown();
             }
         }
     }
-
     public static void testDiscordConnection(Player player) {
         if (!discordActive) {
             player.sendMessage(ChatColor.RED + "Discord integration is not enabled!");
@@ -1423,9 +1433,28 @@ public class Discord {
             return;
         }
 
-        if (discordBotToken.isEmpty() || discordBotToken.contains("YOUR_BOT_TOKEN_HERE") ||
-                discordChannelId.isEmpty() || discordChannelId.contains("YOUR_CHANNEL_ID_HERE")) {
-            getPluginLogger().warning("Discord integration is enabled but bot token or channel ID is not properly configured!");
+        if (discordBotToken == null ||
+                discordBotToken.isEmpty() ||
+                discordBotToken.contains("YOUR_BOT_TOKEN_HERE") ||
+                discordBotToken.contains("your_bot_token") ||
+                discordBotToken.length() < 50) {
+
+            getPluginLogger().warning("Discord integration is enabled but bot token is not properly configured!");
+            getPluginLogger().warning("Please set a valid Discord bot token in the config.yml");
+            discordActive = false;
+            discordEnabled = false;
+            return;
+        }
+
+        if (discordChannelId == null ||
+                discordChannelId.isEmpty() ||
+                discordChannelId.contains("YOUR_CHANNEL_ID_HERE") ||
+                discordChannelId.contains("your_channel_id")) {
+
+            getPluginLogger().warning("Discord integration is enabled but channel ID is not properly configured!");
+            getPluginLogger().warning("Please set a valid Discord channel ID in the config.yml");
+            discordActive = false;
+            discordEnabled = false;
             return;
         }
 
@@ -1478,10 +1507,21 @@ public class Discord {
                 getPluginLogger().warning("JDA library not found. Discord integration disabled.");
                 getPluginLogger().warning("Make sure JDA is properly shaded in your plugin JAR.");
                 discordEnabled = false;
+                discordActive = false;
+            } catch (net.dv8tion.jda.api.exceptions.InvalidTokenException e) {
+                getPluginLogger().severe("Invalid Discord bot token provided!");
+                getPluginLogger().severe("Please check your config.yml and ensure you've set a valid Discord bot token.");
+                getPluginLogger().severe("Get your bot token from: https://discord.com/developers/applications");
+                discordEnabled = false;
+                discordActive = false;
             } catch (Exception e) {
                 getPluginLogger().severe("Failed to initialize Discord integration: " + e.getMessage());
-                e.printStackTrace();
+                getPluginLogger().severe("Discord integration will be disabled. Check your configuration.");
+                if (getInstance().getConfig().getBoolean("discord.debug-logging", false)) {
+                    e.printStackTrace();
+                }
                 discordEnabled = false;
+                discordActive = false;
             } finally {
                 synchronized (discordInitLock) {
                     discordInitializing = false;
@@ -1492,7 +1532,12 @@ public class Discord {
 
     // Discord messages
     public static void sendDiscordNotification(PunishmentGuiPlugin.PunishmentRecord record) {
-        if (!discordActive) return;
+        getPluginLogger().info("sendDiscordNotification() called");
+
+        if (!discordActive) {
+            getPluginLogger().warning("Discord not active, aborting notification");
+            return;
+        }
 
         if (discordBotToken.isEmpty() || discordBotToken.contains("YOUR_BOT_TOKEN_HERE") ||
                 discordChannelId.isEmpty() || discordChannelId.contains("YOUR_CHANNEL_ID_HERE")) {
@@ -1500,78 +1545,111 @@ public class Discord {
             return;
         }
 
+        getPluginLogger().info("Running Discord notification async...");
+
         runAsync(getInstance(), () -> {
             try {
-                    PunishmentGuiPlugin.DiscordEmbed embed = new PunishmentGuiPlugin.DiscordEmbed();
-                    embed.timestamp = record.timestamp;
-                    String serverName = getInstance().getConfig().getString("Server-name", "Server");
-                    embed.footer = new PunishmentGuiPlugin.DiscordEmbed.Footer(serverName + " Punishment System");
+                getPluginLogger().info("Inside async Discord notification");
 
-                    switch (record.punishmentType) {
-                        case "BAN":
-                            embed.color = 0xFF0000;
-                            embed.title = "🔨 Player Banned";
-                            break;
-                        case "IPBAN":
-                            embed.color = 0x951919;
-                            embed.title = "🔨 User IP Banned";
-                            break;
-                        case "TEMPBAN":
-                            embed.color = 0xFF8C00;
-                            embed.title = "⏰ Player Temporarily Banned";
-                            break;
-                        case "MUTE":
-                            embed.color = 0xFFFF00;
-                            embed.title = "🔇 Player Muted";
-                            break;
-                        case "KICK":
-                            embed.color = 0x00FF00;
-                            embed.title = "👢 Player Kicked";
-                            break;
-                        case "UNBAN":
-                            embed.color = 0x00FF00;
-                            embed.title = "✅ Player Unbanned";
-                            break;
-                        case "IPUNBAN":
-                            embed.color = 0x00FF00;
-                            embed.title = "✅ User IP Unbanned";
-                            break;
+                PunishmentGuiPlugin.DiscordEmbed embed = new PunishmentGuiPlugin.DiscordEmbed();
+                embed.timestamp = record.timestamp;
+                String serverName = getInstance().getConfig().getString("Server-name", "Server");
+                embed.footer = new PunishmentGuiPlugin.DiscordEmbed.Footer(serverName + " Punishment System");
 
-                        case "BanEvading":
-                            embed.color = 0xFF0000;
-                            embed.title = "🔨 Player Ban Evading";
-                            break;
-                        default:
-                            embed.color = 0x808080;
-                            embed.title = "📋 Punishment Issued";
-                    }
-
-                    List<PunishmentGuiPlugin.DiscordEmbed.Field> fields = new ArrayList<>();
-                    fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Player", record.playerName, true));
-                    fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Staff Member", record.staffMember, true));
-                    fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Action", record.punishmentType, true));
-
-                    if (record.duration != null && !record.duration.isEmpty() && !record.punishmentType.equals("KICK") && !record.punishmentType.equals("BanEvading")) {
-                        if (isValidDuration(record.duration)) {
-                            fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Duration", record.duration, true));
-                        } else {}
-                    }
-
-                    fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Reason", record.reason, false));
-                    embed.fields = fields.toArray(new PunishmentGuiPlugin.DiscordEmbed.Field[0]);
-
-                    DiscordMessage message = new DiscordMessage();
-                    message.content = "";
-                    message.embeds = new PunishmentGuiPlugin.DiscordEmbed[]{embed};
-                    String jsonPayload = gson.toJson(message);
-
-                    sendDiscordRequest("POST", "channels/" + discordChannelId + "/messages", jsonPayload);
-
-                } catch (Exception e) {
-                    getPluginLogger().warning("Failed to send Discord notification: " + e.getMessage());
+                switch (record.punishmentType) {
+                    case "BAN":
+                        embed.color = 0xFF0000;
+                        embed.title = "🔨 Player Banned";
+                        break;
+                    case "IPBAN":
+                        embed.color = 0x951919;
+                        embed.title = "🔨 User IP Banned";
+                        break;
+                    case "TEMPBAN":
+                        embed.color = 0xFF8C00;
+                        embed.title = "⏰ Player Temporarily Banned";
+                        break;
+                    case "TEMPMUTE":
+                        embed.color = 0xFFD700;
+                        embed.title = "🔇 Player Temporarily Muted";
+                        break;
+                    case "MUTE":
+                        embed.color = 0xFFFF00;
+                        embed.title = "🔇 Player Muted";
+                        break;
+                    case "KICK":
+                        embed.color = 0x00FF00;
+                        embed.title = "👢 Player Kicked";
+                        break;
+                    case "UNBAN":
+                        embed.color = 0x00FF00;
+                        embed.title = "✅ Player Unbanned";
+                        break;
+                    case "UNMUTE":
+                        embed.color = 0x00FF00;
+                        embed.title = "✅ Player Unmuted";
+                        break;
+                    case "IPUNBAN":
+                        embed.color = 0x00FF00;
+                        embed.title = "✅ User IP Unbanned";
+                        break;
+                    case "BanEvading":
+                        embed.color = 0xFF0000;
+                        embed.title = "🔨 Player Ban Evading";
+                        break;
+                    default:
+                        embed.color = 0x808080;
+                        embed.title = "📋 Punishment Issued";
                 }
+
+                getPluginLogger().info("Created embed for " + record.punishmentType);
+
+                List<PunishmentGuiPlugin.DiscordEmbed.Field> fields = new ArrayList<>();
+                fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Player", record.playerName, true));
+                fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Staff Member", record.staffMember, true));
+                fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Action", record.punishmentType, true));
+
+                if (record.duration != null && !record.duration.isEmpty() &&
+                        !record.punishmentType.equals("KICK") &&
+                        !record.punishmentType.equals("BanEvading")) {
+                    if (isValidDuration(record.duration)) {
+                        fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Duration", record.duration, true));
+                    }
+                }
+
+                fields.add(new PunishmentGuiPlugin.DiscordEmbed.Field("Reason", record.reason, false));
+                embed.fields = fields.toArray(new PunishmentGuiPlugin.DiscordEmbed.Field[0]);
+
+                DiscordMessage message = new DiscordMessage();
+                message.content = "";
+                message.embeds = new PunishmentGuiPlugin.DiscordEmbed[]{embed};
+                String jsonPayload = gson.toJson(message);
+
+                getPluginLogger().info("Sending Discord API request...");
+                getPluginLogger().info("Channel ID: " + discordChannelId);
+                getPluginLogger().info("Payload length: " + jsonPayload.length());
+
+                HttpResponse response = sendDiscordRequest("POST", "channels/" + discordChannelId + "/messages", jsonPayload);
+
+                if (response != null) {
+                    getPluginLogger().info("Discord API response: " + response.statusCode());
+                    if (response.statusCode() == 200 || response.statusCode() == 204) {
+                        getPluginLogger().info("✓ Discord notification sent successfully!");
+                    } else {
+                        getPluginLogger().warning("✗ Discord API returned error code: " + response.statusCode());
+                        getPluginLogger().warning("Response body: " + response.body());
+                    }
+                } else {
+                    getPluginLogger().warning("✗ Discord API response was NULL");
+                }
+
+            } catch (Exception e) {
+                getPluginLogger().severe("✗ Failed to send Discord notification: " + e.getMessage());
+                e.printStackTrace();
+            }
         });
     }
+
     public static void startDiscordMessagePolling() {
         return;
     }

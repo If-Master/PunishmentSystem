@@ -242,31 +242,58 @@ public class CommandHandler {
         String duration = "Permanent";
         String reason = "No reason specified";
 
-        if (args.length > 2 && args[2].matches(".*\\d+.*[dhms].*")) {
-            duration = args[2];
-            if (args.length > 3) {
+        if (args.length > 2) {
+            String potentialDuration = args[2];
+
+            if (isDurationFormat(potentialDuration)) {
+                duration = potentialDuration;
+
+                if (args.length > 3) {
+                    StringBuilder reasonBuilder = new StringBuilder();
+                    for (int i = 3; i < args.length; i++) {
+                        reasonBuilder.append(args[i]).append(" ");
+                    }
+                    reason = reasonBuilder.toString().trim();
+                }
+            } else {
                 StringBuilder reasonBuilder = new StringBuilder();
-                for (int i = 3; i < args.length; i++) {
+                for (int i = 2; i < args.length; i++) {
                     reasonBuilder.append(args[i]).append(" ");
                 }
                 reason = reasonBuilder.toString().trim();
             }
-        } else if (args.length > 2) {
-            StringBuilder reasonBuilder = new StringBuilder();
-            for (int i = 2; i < args.length; i++) {
-                reasonBuilder.append(args[i]).append(" ");
+        }
+
+        if (hasMuteBypass(playerName)) {
+            Player staffPlayer = Bukkit.getPlayer(staffName);
+            if (staffPlayer != null) {
+                staffPlayer.sendMessage("§cCannot mute " + playerName + " - they have bypass permission!");
             }
-            reason = reasonBuilder.toString().trim();
+            return;
         }
 
-        if (hasMuteBypass(playerName)) { return; }
-
-        if ((builtInSystemActive) && (duration.toLowerCase().toString().equals("permanent"))) {
-            logPunishment(playerName, "MUTE", reason, duration, staffName);
-        } else if (!(duration.toLowerCase().equals("permanent"))) {
-            logPunishment(playerName, "TEMPMUTE", reason, duration, staffName);
+        String punishmentType;
+        if (duration.equalsIgnoreCase("permanent") || duration.equals("0")) {
+            punishmentType = "MUTE";
+        } else {
+            punishmentType = "TEMPMUTE";
         }
 
+        logPunishment(playerName, punishmentType, reason, duration, staffName);
+    }
+
+    private static boolean isDurationFormat(String input) {
+        if (input == null || input.trim().isEmpty()) {
+            return false;
+        }
+
+        input = input.trim().toLowerCase();
+
+        if (input.matches("^(permanent|indefinite|forever|perm)$")) {
+            return true;
+        }
+
+        return input.matches("^\\d+[smhdwMy]$");
     }
 
     public static void handleKickCommand(String[] args, String staffName) {

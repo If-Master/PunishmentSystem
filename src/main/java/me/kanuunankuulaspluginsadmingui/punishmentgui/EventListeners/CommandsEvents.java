@@ -20,68 +20,82 @@ import static me.kanuunankuulaspluginsadmingui.punishmentgui.gui.Gui.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.gui.HistoryGui.*;
 
 public class CommandsEvents implements Listener, CommandExecutor {
+
+    private static final java.util.Set<String> MONITORED_COMMANDS = new java.util.HashSet<>(
+            java.util.Arrays.asList("/ban", "/tempban", "/tempmute", "/mute", "/unban", "/pardon", "/kick")
+    );
+
     @EventHandler(priority = EventPriority.MONITOR)
     public static void onPlayerCommand(PlayerCommandPreprocessEvent event) {
         if (builtInSystemActive) return;
-        String command = event.getMessage().toLowerCase();
+
+        String message = event.getMessage();
+        if (message == null || message.trim().isEmpty()) return;
+
+        String command = message.toLowerCase();
         String[] args = command.split(" ");
 
         if (args.length < 2) return;
 
         String cmd = args[0];
+
+        if (!MONITORED_COMMANDS.contains(cmd)) return;
+
         Player staff = event.getPlayer();
         String staffName = staff.getName();
+
+        String commandWithoutSlash = message.substring(1);
+        String commandKey = staffName + ":" + commandWithoutSlash;
+
+        if (guiOriginatedCommands.contains(commandKey)) {
+            getPluginLogger().fine("Skipping duplicate log for GUI command: " + commandWithoutSlash);
+            return;
+        }
 
         try {
             switch (cmd) {
                 case "/ban":
                     executeWithPlayer(getInstance(), staff, player -> {
-                        if (builtInSystemActive) return;
                         handleBanCommand(args, staffName);
                     });
                     break;
                 case "/tempban":
-                    if (!isValidDuration(args[2])) {break;}
-                    executeWithPlayer(getInstance(), staff, player -> {
-                        if (builtInSystemActive) return;
-                        handleTempBanCommand(args, staffName);
-                    });
+                    if (args.length >= 3 && isValidDuration(args[2])) {
+                        executeWithPlayer(getInstance(), staff, player -> {
+                            handleTempBanCommand(args, staffName);
+                        });
+                    }
                     break;
                 case "/tempmute":
                 case "/mute":
-                    if (!isValidDuration(args[2])) {break;}
+                    // Check if it's a mute with duration or permanent
                     executeWithPlayer(getInstance(), staff, player -> {
-                        if (builtInSystemActive) return;
                         handleMuteCommand(args, staffName);
                     });
                     break;
                 case "/unban":
                 case "/pardon":
                     executeWithPlayer(getInstance(), staff, player -> {
-                        if (builtInSystemActive) return;
                         handleUnBanCommand(args, staffName);
                     });
                     break;
                 case "/kick":
                     executeWithPlayer(getInstance(), staff, player -> {
-                        if (builtInSystemActive) return;
                         handleKickCommand(args, staffName);
                     });
                     break;
-
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            getPluginLogger().warning("Error processing command: " + e.getMessage());
         }
     }
+
+    private static final java.util.regex.Pattern DURATION_PATTERN =
+            java.util.regex.Pattern.compile("^\\d+[smhdwMy]$");
+
     public static boolean isValidDuration(String duration) {
         if (duration == null || duration.isEmpty()) return false;
-
-        try {
-            return duration.matches("^\\d+[mhdwy]$");
-        } catch (Exception e) {
-            return false;
-        }
+        return DURATION_PATTERN.matcher(duration).matches();
     }
 
     @Override
@@ -114,7 +128,6 @@ public class CommandsEvents implements Listener, CommandExecutor {
                                 loadBanReasons();
                                 loadReasonDurations();
                                 reloadDiscordConfig();
-
                                 p.sendMessage(ChatColor.YELLOW + "Configuration reloaded, initializing Discord...");
                             });
 
@@ -152,23 +165,26 @@ public class CommandsEvents implements Listener, CommandExecutor {
                         onHistoryCommand(p, args);
                     });
                     return true;
+
                 case "repairfiles":
                     if (!player.hasPermission("punishmentsystem.repair")) {
                         player.sendMessage(ChatColor.RED + "You don't have permission to use the file repair commands!");
                         return true;
                     }
 
-                    if (args.length < 2 ) {
+                    if (args.length < 2) {
                         player.sendMessage(ChatColor.RED + "Usage: /punish repairfiles [confirm]");
                         player.sendMessage(ChatColor.GOLD + "This will delete the corrupted file and attempt to load the backup file");
                         return true;
-
                     }
 
-                    if (!args[2].toString().toLowerCase().equals("confirm")) {return true; }
+                    if (!args[1].equalsIgnoreCase("confirm")) {
+                        return true;
+                    }
 
                     recoverFromBackups();
                     return true;
+
                 case "discord":
                     if (args.length < 2) {
                         player.sendMessage(ChatColor.RED + "Usage: /punish discord <test|status|debug>");
@@ -206,6 +222,7 @@ public class CommandsEvents implements Listener, CommandExecutor {
                         debugPlugin(player);
                     });
                     return true;
+
                 case "version":
                     if (!player.hasPermission("punishmentsystem.admin")) {
                         player.sendMessage(ChatColor.RED + "You don't have permission to check for updates!");
@@ -234,7 +251,6 @@ public class CommandsEvents implements Listener, CommandExecutor {
                     showHelpMenu(player);
                     return true;
             }
-
         }
 
         executeWithPlayer(getInstance(), player, p -> {
@@ -245,55 +261,40 @@ public class CommandsEvents implements Listener, CommandExecutor {
 
     private void showHelpMenu(Player player) {
         executeWithPlayer(getInstance(), player, p -> {
-            p.sendMessage(ChatColor.GOLD + "=== PunishmentSystem Help ===");
-            p.sendMessage(ChatColor.YELLOW + "/punish" + ChatColor.WHITE + " - Open punishment GUI");
-            p.sendMessage(ChatColor.YELLOW + "/punish history <player>" + ChatColor.WHITE + " - View punishment history");
+            StringBuilder help = new StringBuilder()
+                    .append(ChatColor.GOLD).append("=== PunishmentSystem Help ===\n")
+                    .append(ChatColor.YELLOW).append("/punish").append(ChatColor.WHITE)
+                    .append(" - Open punishment GUI\n")
+                    .append(ChatColor.YELLOW).append("/punish history <player>").append(ChatColor.WHITE)
+                    .append(" - View punishment history\n");
 
             if (p.hasPermission("punishmentsystem.reload")) {
-                p.sendMessage(ChatColor.YELLOW + "/punish reload" + ChatColor.WHITE + " - Reload configuration");
-                p.sendMessage(ChatColor.YELLOW + "/punish reloaddata" + ChatColor.WHITE + " - Reload punishment data");
+                help.append(ChatColor.YELLOW).append("/punish reload").append(ChatColor.WHITE)
+                        .append(" - Reload configuration\n")
+                        .append(ChatColor.YELLOW).append("/punish reloaddata").append(ChatColor.WHITE)
+                        .append(" - Reload punishment data\n");
             }
 
             if (p.hasPermission("punishmentsystem.debug")) {
-                p.sendMessage(ChatColor.YELLOW + "/punish debug" + ChatColor.WHITE + " - Show debug information");
-                p.sendMessage(ChatColor.YELLOW + "/punish discord <test|status|debug>" + ChatColor.WHITE + " - Discord commands");
+                help.append(ChatColor.YELLOW).append("/punish debug").append(ChatColor.WHITE)
+                        .append(" - Show debug information\n")
+                        .append(ChatColor.YELLOW).append("/punish discord <test|status|debug>")
+                        .append(ChatColor.WHITE).append(" - Discord commands\n");
             }
 
             if (p.hasPermission("punishmentsystem.admin")) {
-                p.sendMessage(ChatColor.YELLOW + "/punish version" + ChatColor.WHITE + " - Check plugin version");
-                p.sendMessage(ChatColor.YELLOW + "/punish download" + ChatColor.WHITE + " - Updates the plugin");
-                p.sendMessage(ChatColor.YELLOW + "/punish updateinfo" + ChatColor.WHITE + " - shows update info");
+                help.append(ChatColor.YELLOW).append("/punish version").append(ChatColor.WHITE)
+                        .append(" - Check plugin version\n")
+                        .append(ChatColor.YELLOW).append("/punish download").append(ChatColor.WHITE)
+                        .append(" - Updates the plugin\n")
+                        .append(ChatColor.YELLOW).append("/punish updateinfo").append(ChatColor.WHITE)
+                        .append(" - shows update info\n");
             }
 
-            p.sendMessage(ChatColor.GOLD + "========================");
+            help.append(ChatColor.GOLD).append("========================");
+
+            p.sendMessage(help.toString());
         });
     }
 
-
-    // Unused Not sure yet if I need them later on, depends on what I want to add
-
-    public static void handleCommandError(Player player, String command, Exception error) {
-        getPluginLogger().severe("Command error in " + command + " by " + player.getName() + ": " + error.getMessage());
-        error.printStackTrace();
-
-        sendMessageSafely(getInstance(), player,
-                ChatColor.RED + "An error occurred while executing the command. Please contact an administrator.");
-    }
-
-    public static boolean validateCommandArgs(Player player, String[] args, int minLength, String usage) {
-        if (args.length < minLength) {
-            sendMessageSafely(getInstance(), player, ChatColor.RED + "Usage: " + usage);
-            return false;
-        }
-        return true;
-    }
-
-    public static boolean checkPermissionWithFeedback(Player player, String permission) {
-        if (!player.hasPermission(permission)) {
-            sendMessageSafely(getInstance(), player,
-                    ChatColor.RED + "You don't have permission to use this command! Required: " + permission);
-            return false;
-        }
-        return true;
-    }
 }

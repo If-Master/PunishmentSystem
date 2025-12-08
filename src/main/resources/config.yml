@@ -3,6 +3,7 @@ DemoFeatures:
 
 BuiltinSystems:
   EnforcementModule: false #  Creating the ban, unban, mute, kick, tempban. Meaning like if the game will make this the primary punishment system
+  # UNSURE atm if this will work, testing it out but if it doesn't work in the current version I will update it as soon as possible
 
 bedrock-prefix: "." # change this to bedrock tag
 Server-name: "My server" # Change this to the server name, it will be displayed in the discord notification
