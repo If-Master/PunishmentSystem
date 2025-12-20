@@ -26,7 +26,7 @@ public class Debug {
     }
 
     public static void debugPunishmentExecution(Player player, PunishmentGuiPlugin.BanSession session) {
-        debugActive = getInstance().getConfig().getBoolean("discord.active", false);
+        debugActive = getInstance().getConfig().getBoolean("debug.active", false);
         if (!debugActive) { return; }
 
         getPluginLogger().info("=== DEBUG: Punishment Execution ===");
@@ -64,13 +64,6 @@ public class Debug {
         player.sendMessage(ChatColor.GOLD + "=== Plugin Debug Information ===");
         player.sendMessage(ChatColor.WHITE + "Plugin Version: " + ChatColor.GREEN + getInstance().getDescription().getVersion());
         player.sendMessage(ChatColor.WHITE + "Data Folder: " + ChatColor.GRAY + dataFolder.getPath());
-        player.sendMessage(ChatColor.WHITE + "Punishment Data Folder: " + ChatColor.GRAY + punishmentDataFolder.getPath());
-        player.sendMessage(ChatColor.WHITE + "Punishment Data Folder Exists: " + (punishmentDataFolder.exists() ? ChatColor.GREEN + "YES" : ChatColor.RED + "NO"));
-
-        if (punishmentDataFolder.exists()) {
-            File[] files = punishmentDataFolder.listFiles((dir, name) -> name.endsWith(".dat"));
-            player.sendMessage(ChatColor.WHITE + "Data Files Found: " + ChatColor.GREEN + (files != null ? files.length : 0));
-        }
 
         player.sendMessage(ChatColor.WHITE + "Punishment History Size: " + ChatColor.GREEN + punishmentHistory.size());
         player.sendMessage(ChatColor.WHITE + "Player IPs Size: " + ChatColor.GREEN + playerIPs.size());

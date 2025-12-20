@@ -20,11 +20,9 @@ public class Bancheckers {
                 String playerName = player.getName();
                 List<String> suspiciousPlayers = new ArrayList<>();
 
-
                 for (Map.Entry<String, String> entry : playerIPs.entrySet()) {
                     String storedPlayer = entry.getKey();
                     String storedIP = entry.getValue();
-
 
                     if (storedPlayer.equalsIgnoreCase(playerName)) {
                         continue;
@@ -34,6 +32,11 @@ public class Bancheckers {
                         continue;
                     }
 
+                    // ADD THIS VALIDATION
+                    if (!isValidMinecraftUsername(storedPlayer)) {
+                        getLogger().warning("Skipping invalid username in ban evasion check: " + storedPlayer);
+                        continue;
+                    }
 
                     boolean isBanned = false;
 
@@ -51,7 +54,6 @@ public class Bancheckers {
                         }
                     }
 
-
                     if (isBanned) {
                         suspiciousPlayers.add(storedPlayer);
                     }
@@ -61,13 +63,21 @@ public class Bancheckers {
                     runGlobalTask(getInstance(), () -> {
                         alertStaffBanEvasion(playerName, currentIP, suspiciousPlayers);
                     });
-                } else {
                 }
 
             } catch (Exception e) {
                 e.printStackTrace();
             }
         });
+    }
+
+    // ADD THIS HELPER METHOD
+    private static boolean isValidMinecraftUsername(String username) {
+        if (username == null || username.isEmpty()) {
+            return false;
+        }
+        // Minecraft usernames: 3-16 characters, alphanumeric and underscores only
+        return username.matches("^[a-zA-Z0-9_]{3,16}$");
     }
     public static String getPunishmentStatusText(PunishmentRecord record) {
         if (record.active) {

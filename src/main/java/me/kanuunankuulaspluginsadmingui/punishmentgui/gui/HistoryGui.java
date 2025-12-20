@@ -38,7 +38,6 @@ public class HistoryGui {
         int endIndex = Math.min(startIndex + recordsPerPage, records.size());
 
         List<PunishmentGuiPlugin.PunishmentRecord> reversedRecords = new ArrayList<>(records);
-        Collections.reverse(reversedRecords);
 
         int slot = 0;
         for (int i = startIndex; i < endIndex; i++) {

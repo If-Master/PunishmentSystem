@@ -1,161 +1,85 @@
 name: PunishmentSystem
-version: 1.0.6
-description: Custom Ban GUI with Essentials integration
-author: Kanuunankuula [If_Master]
+version: "1.1.0"
 main: me.kanuunankuulaspluginsadmingui.punishmentgui.PunishmentGuiPlugin
-api-version: 1.21
-softdepend: [Essentials]
+api-version: '1.20'
+description: "Custom punishment system With integrations for other plugins"
+website: https://discord.gg/VG9GHjABAa
+softdepend: [Essentials, LiteBans, AdvancedBan]
 folia-supported: true
 
 commands:
   punish:
     description: Open punishment GUI
-    usage: /<command> [player]
+    usage: /<command> [subcommand]
     permission: punishmentsystem.use
-    aliases: [ bgui, banguio, punish ]
-#  ban:
-#    description: Permanently ban a player
-#    usage: /<command> <player> [reason]
-#    permission: punishmentsystem.ban
-#  tempban:
-#    description: Temporarily ban a player
-#    usage: /<command> <player> <duration> [reason]
-#    permission: punishmentsystem.tempban
-#  unban:
-#    description: Unban a player
-#    usage: /<command> <player>
-#    permission: punishmentsystem.unban
-#    aliases: [pardon]
-#  mute:
-#    description: Permanently mute a player
-#    usage: /<command> <player> [reason]
-#    permission: punishmentsystem.mute
-#  tempmute:
-#    description: Temporarily mute a player
-#    usage: /<command> <player> <duration> [reason]
-#    permission: punishmentsystem.mute
-#  unmute:
-#    description: Unmute a player
-#    usage: /<command> <player>
-#    permission: punishmentsystem.unmute
-#  kick:
-#    description: Kick a player from the server
-#    usage: /<command> <player> [reason]
-#    permission: punishmentsystem.kick
-#  banip:
-#    description: Ban an IP address
-#    usage: /<command> <player|ip> [reason]
-#    permission: punishmentsystem.banip
-#  ban-ip:
-#    description: Ban an IP address
-#    usage: /<command> <player|ip> [reason]
-#    permission: punishmentsystem.banip
-#  unbanip:
-#    description: Unban an IP address
-#    usage: /<command> <player|ip>
-#    permission: punishmentsystem.unbanip
-#    aliases: [pardon-ip]
-#  banlist:
-#    description: View the list of banned players
-#    usage: /<command>
-#    permission: punishmentsystem.banlist
-#  mutelist:
-#    description: View the list of muted players
-#    usage: /<command>
-#    permission: punishmentsystem.mutelist
+    aliases: [pgui, ban, punishment, bgui, banguio]
+
+  points:
+    description: Manage punishment points
+    usage: /<command> <player|top|set|reset>
+    permission: punishmentsystem.points
+    aliases: [ppoints, punishpoints]
 
 permissions:
-  punishmentsystem.history:
-    description: Allows use of the history command
+  punishmentsystem.database:
+    description: Access database management commands
     default: op
 
-  punishmentsystem.*:
-    description: All punishment system permissions
-    children:
-      punishmentsystem.use: true
-      punishmentsystem.ban: true
-      punishmentsystem.tempban: true
-      punishmentsystem.unban: true
-      punishmentsystem.mute: true
-      punishmentsystem.unmute: true
-      punishmentsystem.kick: true
-      punishmentsystem.banip: true
-      punishmentsystem.unbanip: true
-      punishmentsystem.banlist: true
-      punishmentsystem.mutelist: true
-      punishmentsystem.bypass: true
-      punishmentsystem.warn: true
-      punishmentsystem.warnbypass: true
-      punishmentsystem.reload: true
-      punishmentsystem.debug: true
-      punishmentsystem.admin: true
-
+  punishmentsystem.export:
+    description: Export player data
+    default: op
   punishmentsystem.use:
-    description: Access to punishment GUI
+    description: Allows using the punishment system
     default: op
+
   punishmentsystem.ban:
-    description: Ban players permanently
-    default: op
-  punishmentsystem.repair:
-    description: Repair damaged files with the command
+    description: Allows banning players
     default: op
 
   punishmentsystem.tempban:
-    description: Ban players temporarily
+    description: Allows temporarily banning players
     default: op
-  punishmentsystem.unban:
-    description: Unban players
-    default: op
+
   punishmentsystem.mute:
-    description: Mute players
+    description: Allows muting players
     default: op
-  punishmentsystem.unmute:
-    description: Unmute players
-    default: op
+
   punishmentsystem.kick:
-    description: Kick players
+    description: Allows kicking players
     default: op
-  punishmentsystem.banip:
-    description: Ban IP addresses
+
+  punishmentsystem.unban:
+    description: Allows unbanning players
     default: op
-  punishmentsystem.unbanip:
-    description: Unban IP addresses
+
+  punishmentsystem.history:
+    description: Allows viewing punishment history
     default: op
-  punishmentsystem.banlist:
-    description: View ban list
-    default: op
-  punishmentsystem.mutelist:
-    description: View mute list
-    default: op
+
   punishmentsystem.bypass:
     description: Bypass all punishments
     default: false
-  punishmentsystem.warn:
-    description: Receive ban evasion warnings
-    default: op
-  punishmentsystem.warnbypass:
-    description: Bypass ban evasion detection
-    default: false
+
   punishmentsystem.reload:
-    description: Reload plugin configuration
+    description: Allows reloading the plugin
     default: op
+
   punishmentsystem.debug:
-    description: Access debug commands
+    description: Allows using debug commands
     default: op
 
   punishmentsystem.admin:
-    description: Full Ban GUI permissions
+    description: Full admin access
     default: op
-    children:
-      punishmentsystem.reload: true
-      punishmentsystem.use: true
-      punishmentsystem.warn: true
-      punishmentsystem.debug: true
-      punishmentsystem.history: true
-      punishmentsystem.warnbypass: true
-      punishmentsystem.kick: true
-      punishmentsystem.tempban: true
-      punishmentsystem.ban: true
-      punishmentsystem.unban: true
-      punishmentsystem.mute: true
-      punishmentsystem.repair: true
+
+  punishmentsystem.points:
+    description: View punishment points
+    default: op
+
+  punishmentsystem.points.admin:
+    description: Modify punishment points
+    default: op
+
+  punishmentsystem.alerts:
+    description: Receive point threshold alerts
+    default: op

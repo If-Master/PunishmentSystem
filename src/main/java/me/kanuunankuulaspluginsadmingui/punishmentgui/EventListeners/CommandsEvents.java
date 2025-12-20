@@ -1,5 +1,7 @@
 package me.kanuunankuulaspluginsadmingui.punishmentgui.EventListeners;
 
+import me.kanuunankuulaspluginsadmingui.punishmentgui.PunishmentGuiPlugin;
+import me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.FoliaUtils;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -10,6 +12,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 
+import java.io.File;
+import java.util.List;
+import java.util.Map;
+
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.PunishmentGuiPlugin.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.Updater.UpdateChecker.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.CommandHandler.*;
@@ -18,6 +24,7 @@ import static me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.FoliaUtils.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.discord.Discord.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.gui.Gui.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.gui.HistoryGui.*;
+import static org.bukkit.ChatColor.GRAY;
 
 public class CommandsEvents implements Listener, CommandExecutor {
 
@@ -68,7 +75,6 @@ public class CommandsEvents implements Listener, CommandExecutor {
                     break;
                 case "/tempmute":
                 case "/mute":
-                    // Check if it's a mute with duration or permanent
                     executeWithPlayer(getInstance(), staff, player -> {
                         handleMuteCommand(args, staffName);
                     });
@@ -128,6 +134,7 @@ public class CommandsEvents implements Listener, CommandExecutor {
                                 loadBanReasons();
                                 loadReasonDurations();
                                 reloadDiscordConfig();
+                                getInstance().reloadConfigData();
                                 p.sendMessage(ChatColor.YELLOW + "Configuration reloaded, initializing Discord...");
                             });
 
@@ -166,23 +173,129 @@ public class CommandsEvents implements Listener, CommandExecutor {
                     });
                     return true;
 
+                case "case":
+                case "caseid":
+                    if (!player.hasPermission("punishmentsystem.case")) {
+                        player.sendMessage(ChatColor.RED + "You don't have permission to look up case IDs!");
+                        return true;
+                    }
+
+                    if (args.length < 2) {
+                        player.sendMessage(ChatColor.RED + "Usage: /punish case <case-id>");
+                        return true;
+                    }
+
+                    String caseId = args[1];
+                    player.sendMessage(ChatColor.YELLOW + "Looking up case: " + caseId + "...");
+
+                    FoliaUtils.runAsync(getInstance(), () -> {
+                        try {
+                            if (PunishmentGuiPlugin.databaseManager != null) {
+                                PunishmentGuiPlugin.PunishmentRecord record =
+                                        PunishmentGuiPlugin.databaseManager.getPunishmentByCaseId(caseId);
+
+                                if (record == null) {
+                                    FoliaUtils.sendMessageSafely(getInstance(), player,
+                                            ChatColor.RED + "No punishment found with case ID: " + caseId);
+                                    return;
+                                }
+
+                                FoliaUtils.executeWithPlayer(getInstance(), player, p -> {
+                                    p.sendMessage(ChatColor.GOLD + "=== Case Details: " + caseId + " ===");
+                                    p.sendMessage(ChatColor.YELLOW + "Player: " + ChatColor.WHITE + record.playerName);
+                                    p.sendMessage(ChatColor.YELLOW + "UUID: " + ChatColor.WHITE + record.playerUUID);
+                                    p.sendMessage(ChatColor.YELLOW + "Type: " + ChatColor.WHITE + record.punishmentType);
+                                    p.sendMessage(ChatColor.YELLOW + "Reason: " + ChatColor.WHITE + record.reason);
+
+                                    if (record.duration != null && !record.duration.isEmpty()) {
+                                        p.sendMessage(ChatColor.YELLOW + "Duration: " + ChatColor.WHITE + record.duration);
+                                    }
+
+                                    p.sendMessage(ChatColor.YELLOW + "Staff: " + ChatColor.WHITE + record.staffMember);
+                                    p.sendMessage(ChatColor.YELLOW + "Date: " + ChatColor.WHITE + record.timestamp);
+                                    p.sendMessage(ChatColor.YELLOW + "Status: " +
+                                            (record.active ? ChatColor.GREEN + "Active" : GRAY + "Inactive"));
+
+                                    if (record.playerIP != null && !record.playerIP.equals("Unknown")) {
+                                        p.sendMessage(ChatColor.YELLOW + "IP: " + ChatColor.WHITE + record.playerIP);
+                                    }
+
+                                    p.sendMessage(ChatColor.GOLD + "========================");
+                                });
+                            } else {
+                                FoliaUtils.sendMessageSafely(getInstance(), player,
+                                        ChatColor.RED + "Database manager not available!");
+                            }
+                        } catch (Exception e) {
+                            FoliaUtils.sendMessageSafely(getInstance(), player,
+                                    ChatColor.RED + "Error looking up case: " + e.getMessage());
+                            PunishmentGuiPlugin.logDatabaseError("CaseLookup", e);
+                        }
+                    });
+                    return true;
+
+                case "cases":
+                    if (!player.hasPermission("punishmentsystem.case")) {
+                        player.sendMessage(ChatColor.RED + "You don't have permission to view cases!");
+                        return true;
+                    }
+
+                    if (args.length < 2) {
+                        player.sendMessage(ChatColor.RED + "Usage: /punish cases <player>");
+                        return true;
+                    }
+
+                    String targetPlayer = args[1];
+                    player.sendMessage(ChatColor.YELLOW + "Fetching cases for " + targetPlayer + "...");
+
+                    FoliaUtils.runAsync(getInstance(), () -> {
+                        try {
+                            if (PunishmentGuiPlugin.databaseManager != null) {
+                                List<String> caseIds = PunishmentGuiPlugin.databaseManager.getPlayerCaseIds(targetPlayer);
+
+                                FoliaUtils.executeWithPlayer(getInstance(), player, p -> {
+                                    p.sendMessage(ChatColor.GOLD + "=== Cases for " + targetPlayer + " ===");
+
+                                    if (caseIds.isEmpty()) {
+                                        p.sendMessage(GRAY + "No cases found.");
+                                    } else {
+                                        p.sendMessage(ChatColor.YELLOW + "Total cases: " + ChatColor.WHITE + caseIds.size());
+                                        p.sendMessage("");
+
+                                        for (int i = 0; i < Math.min(caseIds.size(), 10); i++) {
+                                            p.sendMessage("%d. %s%s".formatted("§7"+(i + 1), ChatColor.WHITE, caseIds.get(i)));
+                                        }
+
+                                        if (caseIds.size() > 10) {
+                                            p.sendMessage(GRAY + "... and " + (caseIds.size() - 10) + " more");
+                                        }
+
+                                        p.sendMessage("");
+                                        p.sendMessage(ChatColor.YELLOW + "Use " + ChatColor.WHITE + "/punish case <id>" +
+                                                ChatColor.YELLOW + " to view details");
+                                    }
+
+                                    p.sendMessage(ChatColor.GOLD + "========================");
+                                });
+                            } else {
+                                FoliaUtils.sendMessageSafely(getInstance(), player,
+                                        ChatColor.RED + "Database manager not available!");
+                            }
+                        } catch (Exception e) {
+                            FoliaUtils.sendMessageSafely(getInstance(), player,
+                                    ChatColor.RED + "Error fetching cases: " + e.getMessage());
+                            PunishmentGuiPlugin.logDatabaseError("CasesFetch", e);
+                        }
+                    });
+                    return true;
+
                 case "repairfiles":
                     if (!player.hasPermission("punishmentsystem.repair")) {
                         player.sendMessage(ChatColor.RED + "You don't have permission to use the file repair commands!");
                         return true;
                     }
 
-                    if (args.length < 2) {
-                        player.sendMessage(ChatColor.RED + "Usage: /punish repairfiles [confirm]");
-                        player.sendMessage(ChatColor.GOLD + "This will delete the corrupted file and attempt to load the backup file");
-                        return true;
-                    }
-
-                    if (!args[1].equalsIgnoreCase("confirm")) {
-                        return true;
-                    }
-
-                    recoverFromBackups();
+                    player.sendMessage(ChatColor.RED + "The command has been removed, please use /punish db");
                     return true;
 
                 case "discord":
@@ -247,6 +360,246 @@ public class CommandsEvents implements Listener, CommandExecutor {
                     getUpdateInfo(player);
                     return true;
 
+                case "database":
+                case "db":
+                    if (!player.hasPermission("punishmentsystem.database")) {
+                        player.sendMessage(ChatColor.RED + "You don't have permission to manage the database!");
+                        return true;
+                    }
+
+                    if (args.length < 2) {
+                        player.sendMessage(ChatColor.GOLD + "=== Database Management ===");
+                        player.sendMessage(ChatColor.YELLOW + "/punish db backup daily" + GRAY + " - Create daily backup now");
+                        player.sendMessage(ChatColor.YELLOW + "/punish db backup weekly" + GRAY + " - Create weekly backup now");
+                        player.sendMessage(ChatColor.YELLOW + "/punish db errors [limit]" + GRAY + " - View recent errors");
+                        player.sendMessage(ChatColor.YELLOW + "/punish db info" + GRAY + " - View database info");
+                        player.sendMessage(ChatColor.YELLOW + "/punish db clean" + GRAY + " - Clean old error logs");
+                        return true;
+                    }
+
+                    String dbCommand = args[1].toLowerCase();
+
+                    switch (dbCommand) {
+                        case "backup":
+                            if (args.length < 3) {
+                                player.sendMessage(ChatColor.RED + "Usage: /punish db backup <daily|weekly>");
+                                return true;
+                            }
+
+                            String backupType = args[2].toLowerCase();
+                            player.sendMessage(ChatColor.YELLOW + "Creating " + backupType + " backup...");
+
+                            FoliaUtils.runAsync(getInstance(), () -> {
+                                try {
+                                    if (PunishmentGuiPlugin.databaseManager != null) {
+                                        if (backupType.equals("daily")) {
+                                            PunishmentGuiPlugin.databaseManager.createDailyBackup();
+                                            FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                    ChatColor.GREEN + "✓ Daily backup created successfully!");
+                                        } else if (backupType.equals("weekly")) {
+                                            PunishmentGuiPlugin.databaseManager.createWeeklyBackup();
+                                            FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                    ChatColor.GREEN + "✓ Weekly backup created successfully!");
+                                        } else {
+                                            FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                    ChatColor.RED + "Unknown backup type. Use 'daily' or 'weekly'");
+                                        }
+                                    } else {
+                                        FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                ChatColor.RED + "Database manager not available!");
+                                    }
+                                } catch (Exception e) {
+                                    FoliaUtils.sendMessageSafely(getInstance(), player,
+                                            ChatColor.RED + "Failed to create backup: " + e.getMessage());
+                                    PunishmentGuiPlugin.logDatabaseError("ManualBackup", e);
+                                }
+                            });
+                            return true;
+
+                        case "errors":
+                            int limit = 10;
+                            if (args.length > 2) {
+                                try {
+                                    limit = Integer.parseInt(args[2]);
+                                    limit = Math.min(Math.max(limit, 1), 50);
+                                } catch (NumberFormatException ignored) {}
+                            }
+
+                            final int finalLimit = limit;
+                            FoliaUtils.runAsync(getInstance(), () -> {
+                                try {
+                                    if (PunishmentGuiPlugin.databaseManager != null) {
+                                        List<Map<String, String>> errors = PunishmentGuiPlugin.databaseManager.getRecentErrors(finalLimit);
+
+                                        FoliaUtils.executeWithPlayer(getInstance(), player, p -> {
+                                            p.sendMessage(ChatColor.GOLD + "=== Recent Errors (" + errors.size() + ") ===");
+
+                                            if (errors.isEmpty()) {
+                                                p.sendMessage(ChatColor.GREEN + "No errors logged!");
+                                            } else {
+                                                for (int i = 0; i < errors.size(); i++) {
+                                                    Map<String, String> error = errors.get(i);
+                                                    String level = error.get("level");
+                                                    String source = error.get("source");
+                                                    String message = error.get("message");
+                                                    String timestamp = error.get("timestamp");
+
+                                                    ChatColor levelColor = level.equals("ERROR") ? ChatColor.RED : ChatColor.YELLOW;
+
+                                                    p.sendMessage(String.format("%s%d. [%s] %s%s",
+                                                            levelColor, i + 1, timestamp, ChatColor.WHITE, source));
+                                                    p.sendMessage(GRAY + "  " + message);
+
+                                                    if (i < errors.size() - 1) {
+                                                        p.sendMessage("");
+                                                    }
+                                                }
+                                            }
+                                        });
+                                    } else {
+                                        FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                ChatColor.RED + "Database manager not available!");
+                                    }
+                                } catch (Exception e) {
+                                    FoliaUtils.sendMessageSafely(getInstance(), player,
+                                            ChatColor.RED + "Failed to retrieve errors: " + e.getMessage());
+                                }
+                            });
+                            return true;
+
+                        case "info":
+                            FoliaUtils.runAsync(getInstance(), () -> {
+                                try {
+                                    File dbFile = new File(getInstance().getDataFolder(), "punishments.db");
+                                    File backupDir = new File(getInstance().getDataFolder(), "backups");
+
+                                    StringBuilder info = new StringBuilder();
+                                    info.append(ChatColor.GOLD).append("=== Database Information ===\n");
+                                    info.append(ChatColor.WHITE).append("Database File: ").append(GRAY)
+                                            .append(dbFile.exists() ? "✓ Exists" : "✗ Missing").append("\n");
+
+                                    if (dbFile.exists()) {
+                                        long sizeKB = dbFile.length() / 1024;
+                                        info.append(ChatColor.WHITE).append("Database Size: ").append(GRAY)
+                                                .append(sizeKB).append(" KB\n");
+                                    }
+
+                                    if (backupDir.exists()) {
+                                        File[] dailyBackups = backupDir.listFiles((dir, name) -> name.endsWith(".bak_D"));
+                                        File[] weeklyBackups = backupDir.listFiles((dir, name) -> name.endsWith(".bak_W"));
+
+                                        info.append(ChatColor.WHITE).append("Daily Backups: ").append(GRAY)
+                                                .append(dailyBackups != null ? dailyBackups.length : 0).append("\n");
+                                        info.append(ChatColor.WHITE).append("Weekly Backups: ").append(GRAY)
+                                                .append(weeklyBackups != null ? weeklyBackups.length : 0).append("\n");
+                                    }
+
+                                    info.append(ChatColor.WHITE).append("Status: ").append(ChatColor.GREEN).append("✓ Online");
+
+                                    FoliaUtils.sendMessageSafely(getInstance(), player, info.toString());
+                                } catch (Exception e) {
+                                    FoliaUtils.sendMessageSafely(getInstance(), player,
+                                            ChatColor.RED + "Failed to get database info: " + e.getMessage());
+                                }
+                            });
+                            return true;
+
+                        case "clean":
+                            player.sendMessage(ChatColor.YELLOW + "Cleaning old error logs...");
+
+                            FoliaUtils.runAsync(getInstance(), () -> {
+                                try {
+                                    if (PunishmentGuiPlugin.databaseManager != null) {
+                                        int daysToKeep = getInstance().getConfig().getInt("database.error-log-retention-days", 30);
+                                        PunishmentGuiPlugin.databaseManager.cleanOldErrorLogs(daysToKeep);
+                                        FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                ChatColor.GREEN + "✓ Old error logs cleaned!");
+                                    } else {
+                                        FoliaUtils.sendMessageSafely(getInstance(), player,
+                                                ChatColor.RED + "Database manager not available!");
+                                    }
+                                } catch (Exception e) {
+                                    FoliaUtils.sendMessageSafely(getInstance(), player,
+                                            ChatColor.RED + "Failed to clean error logs: " + e.getMessage());
+                                }
+                            });
+                            return true;
+
+                        default:
+                            player.sendMessage(ChatColor.RED + "Unknown database command: " + dbCommand);
+                            return true;
+                    }
+
+                case "export":
+                    if (!player.hasPermission("punishmentsystem.export")) {
+                        player.sendMessage(ChatColor.RED + "You don't have permission to export data!");
+                        return true;
+                    }
+
+                    if (args.length < 2) {
+                        player.sendMessage(ChatColor.YELLOW + "Usage: /punish export <player>");
+                        return true;
+                    }
+
+                    String exportPlayer = args[1];
+                    player.sendMessage(ChatColor.YELLOW + "Exporting data for " + exportPlayer + "...");
+
+                    FoliaUtils.runAsync(getInstance(), () -> {
+                        try {
+                            if (PunishmentGuiPlugin.databaseManager != null) {
+                                List<PunishmentGuiPlugin.PunishmentRecord> records =
+                                        PunishmentGuiPlugin.databaseManager.getPlayerPunishments(exportPlayer);
+                                int points = PunishmentGuiPlugin.databaseManager.getPlayerPoints(exportPlayer);
+                                List<String> ips = PunishmentGuiPlugin.databaseManager.getPlayerIPs(exportPlayer);
+
+                                File exportDir = new File(getInstance().getDataFolder(), "exports");
+                                if (!exportDir.exists()) {
+                                    exportDir.mkdirs();
+                                }
+
+                                File exportFile = new File(exportDir, exportPlayer + "_export.txt");
+                                StringBuilder export = new StringBuilder();
+
+                                export.append("=== Punishment Export for ").append(exportPlayer).append(" ===\n");
+                                export.append("Generated: ").append(java.time.LocalDateTime.now()).append("\n\n");
+                                export.append("Total Punishment Points: ").append(points).append("\n");
+                                export.append("Known IPs: ").append(String.join(", ", ips)).append("\n\n");
+                                export.append("Punishment History:\n");
+                                export.append("=".repeat(50)).append("\n\n");
+
+                                for (PunishmentGuiPlugin.PunishmentRecord record : records) {
+                                    if (record.caseId != null) {
+                                        export.append("Case ID: ").append(record.caseId).append("\n");
+                                    }
+                                    export.append("Type: ").append(record.punishmentType).append("\n");
+                                    export.append("Date: ").append(record.timestamp).append("\n");
+                                    export.append("Reason: ").append(record.reason).append("\n");
+                                    export.append("Staff: ").append(record.staffMember).append("\n");
+                                    if (record.duration != null) {
+                                        export.append("Duration: ").append(record.duration).append("\n");
+                                    }
+                                    export.append("Status: ").append(record.active ? "Active" : "Inactive").append("\n");
+                                    export.append("-".repeat(50)).append("\n\n");
+                                }
+
+                                java.nio.file.Files.writeString(exportFile.toPath(), export.toString());
+
+                                FoliaUtils.sendMessageSafely(getInstance(), player,
+                                        ChatColor.GREEN + "✓ Data exported to: " + exportFile.getName());
+                                FoliaUtils.sendMessageSafely(getInstance(), player,
+                                        GRAY + "Location: " + exportFile.getAbsolutePath());
+                            } else {
+                                FoliaUtils.sendMessageSafely(getInstance(), player,
+                                        ChatColor.RED + "Database manager not available!");
+                            }
+                        } catch (Exception e) {
+                            FoliaUtils.sendMessageSafely(getInstance(), player,
+                                    ChatColor.RED + "Export failed: " + e.getMessage());
+                            PunishmentGuiPlugin.logDatabaseError("ExportData", e);
+                        }
+                    });
+                    return true;
+
                 case "help":
                     showHelpMenu(player);
                     return true;
@@ -267,6 +620,13 @@ public class CommandsEvents implements Listener, CommandExecutor {
                     .append(" - Open punishment GUI\n")
                     .append(ChatColor.YELLOW).append("/punish history <player>").append(ChatColor.WHITE)
                     .append(" - View punishment history\n");
+
+            if (getInstance().getConfig().getBoolean("case-id-system.enabled", false)) {
+                help.append(ChatColor.YELLOW).append("/punish case <id>").append(ChatColor.WHITE)
+                        .append(" - Look up case by ID\n")
+                        .append(ChatColor.YELLOW).append("/punish cases <player>").append(ChatColor.WHITE)
+                        .append(" - View player's case IDs\n");
+            }
 
             if (p.hasPermission("punishmentsystem.reload")) {
                 help.append(ChatColor.YELLOW).append("/punish reload").append(ChatColor.WHITE)
@@ -296,5 +656,4 @@ public class CommandsEvents implements Listener, CommandExecutor {
             p.sendMessage(help.toString());
         });
     }
-
 }

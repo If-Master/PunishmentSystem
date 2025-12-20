@@ -2,6 +2,7 @@ package me.kanuunankuulaspluginsadmingui.punishmentgui.discord;
 
 import me.kanuunankuulaspluginsadmingui.punishmentgui.Checkers.Bancheckers;
 import me.kanuunankuulaspluginsadmingui.punishmentgui.PunishmentGuiPlugin;
+import me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.DatabaseManager;
 import me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.FoliaUtils;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
@@ -27,6 +28,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -212,12 +214,20 @@ public class Discord {
                         case "history":
                             handleJDAHistoryCommandDirect(playerName, authorId, channel);
                             break;
+//                        case "lookup":
+//                            handleJDALookupCommandDirect(playerName, authorId, channel);
+//                            break;
                         case "lookup":
-                            handleJDALookupCommandDirect(playerName, authorId, channel);
+                            DiscordPointsIntegration.handleJDALookupCommandWithPoints(playerName, authorId, channel);
                             break;
                         case "check":
                             handleJDACheckCommandDirect(playerName, authorId, channel);
                             break;
+                        case "points":
+                        case "leaderboard":
+                            DiscordPointsIntegration.sendPointsReport(channel, authorId);
+                            break;
+
                     }
                     break;
 
@@ -268,7 +278,9 @@ public class Discord {
                     historySessions.put(sessionId, session);
                     sessionExpiry.put(sessionId, System.currentTimeMillis() + SESSION_TIMEOUT);
 
-                    PunishmentGuiPlugin.DiscordEmbed embed = createHistoryEmbed(session);
+//                    PunishmentGuiPlugin.DiscordEmbed embed = createHistoryEmbed(session);
+                    PunishmentGuiPlugin.DiscordEmbed embed = DiscordPointsIntegration.createHistoryEmbedWithPoints(session);
+
                     List<ActionRow> actionRows = createJDAActionRows(session);
 
                     channel.sendMessageEmbeds(convertToJDAEmbed(embed))
@@ -1040,118 +1052,149 @@ public class Discord {
 
     // lists
     public static List<PunishmentGuiPlugin.PunishmentRecord> findPlayerRecords(String playerName) {
-        String searchName = playerName.toLowerCase().trim();
-        List<PunishmentRecord> foundRecords = null;
+        try {
+            // Get database manager from plugin instance
+            DatabaseManager dbManager = getInstance().getDatabaseManager();
 
-        for (String key : punishmentHistory.keySet()) {
-            if (key.toLowerCase().equals(searchName)) {
-                foundRecords = punishmentHistory.get(key);
-                break;
+            if (dbManager == null) {
+                logError("FindPlayerRecords", "Database manager is null, cannot retrieve records for: " + playerName);
+                return null;
             }
-        }
 
-        if (foundRecords == null) {
-            for (String key : punishmentHistory.keySet()) {
-                if (key.toLowerCase().contains(searchName)) {
-                    foundRecords = punishmentHistory.get(key);
-                    break;
-                }
-            }
-        }
+            // Get records directly from database (already sorted by timestamp DESC)
+            List<PunishmentGuiPlugin.PunishmentRecord> records = dbManager.getPlayerPunishments(playerName);
 
-        if (foundRecords == null) {
-            for (String key : punishmentHistory.keySet()) {
-                if (key.toLowerCase().startsWith(searchName)) {
-                    foundRecords = punishmentHistory.get(key);
-                    break;
-                }
-            }
-        }
+            if (records != null && !records.isEmpty()) {
+                // Additional sort by timestamp to ensure newest first
+                // This handles year -> month -> day -> hour -> minute -> second ordering
+                records.sort((a, b) -> {
+                    try {
+                        if (a.timestamp == null && b.timestamp == null) return 0;
+                        if (a.timestamp == null) return 1;
+                        if (b.timestamp == null) return -1;
 
-        if (foundRecords == null) {
-            Player onlinePlayer = Bukkit.getPlayer(playerName);
-            if (onlinePlayer != null) {
-                String onlineName = onlinePlayer.getName();
-                for (String key : punishmentHistory.keySet()) {
-                    if (key.equalsIgnoreCase(onlineName)) {
-                        foundRecords = punishmentHistory.get(key);
-                        break;
+                        // Parse timestamps and compare (newer first)
+                        LocalDateTime timeA = LocalDateTime.parse(a.timestamp);
+                        LocalDateTime timeB = LocalDateTime.parse(b.timestamp);
+                        return timeB.compareTo(timeA); // Reverse order for newest first
+                    } catch (Exception e) {
+                        // If parsing fails, compare as strings (DESC order)
+                        return b.timestamp.compareTo(a.timestamp);
                     }
-                }
-            }
-        }
+                });
 
-        if (foundRecords == null) {
-            String bedrockPrefix = getInstance().getConfig().getString("bedrock-prefix", ".");
-            String withPrefix = bedrockPrefix + searchName;
-            for (String key : punishmentHistory.keySet()) {
-                if (key.toLowerCase().equals(withPrefix)) {
-                    foundRecords = punishmentHistory.get(key);
-                    break;
-                }
-            }
-        }
+                // Update status in real-time
+                boolean recordsChanged = false;
 
-        if (foundRecords != null) {
-            boolean recordsChanged = false;
+                for (PunishmentGuiPlugin.PunishmentRecord record : records) {
+                    if (!record.active) continue;
 
-            for (PunishmentRecord record : foundRecords) {
-                if (!record.active) continue;
+                    boolean shouldStillBeActive = false;
 
-                boolean shouldStillBeActive = false;
-
-                switch (record.punishmentType) {
-                    case "BAN":
-                    case "TEMPBAN":
-                        shouldStillBeActive = isPlayerCurrentlyBannedAnySystem(record.playerName);
-                        break;
-                    case "MUTE":
-                        shouldStillBeActive = isPlayerCurrentlyMutedAnySystem(record.playerName);
-                        break;
-                    case "KICK":
-                    case "UNBAN":
-                    case "UNMUTE":
-                        shouldStillBeActive = false;
-                        break;
-                }
-
-                if (!shouldStillBeActive && record.active) {
-                    record.active = false;
-                    recordsChanged = true;
-
-                    getLogger().info("Real-time update: Marked punishment as expired: " + record.punishmentType +
-                            " for " + record.playerName);
-                }
-            }
-
-            if (recordsChanged) {
-                String playerKey = null;
-                for (String key : punishmentHistory.keySet()) {
-                    if (punishmentHistory.get(key) == foundRecords) {
-                        playerKey = key;
-                        break;
+                    switch (record.punishmentType) {
+                        case "BAN":
+                        case "TEMPBAN":
+                            shouldStillBeActive = isPlayerCurrentlyBannedAnySystem(record.playerName);
+                            break;
+                        case "MUTE":
+                            shouldStillBeActive = isPlayerCurrentlyMutedAnySystem(record.playerName);
+                            break;
+                        case "KICK":
+                        case "UNBAN":
+                        case "UNMUTE":
+                            shouldStillBeActive = false;
+                            break;
                     }
-                }
 
-                if (playerKey != null) {
-                    String finalPlayerKey = playerKey;
-                    FoliaUtils.runAsync(getInstance(), () -> {
+                    if (!shouldStillBeActive && record.active) {
+                        record.active = false;
+                        recordsChanged = true;
+
+                        // Update in database
                         try {
-                            String sanitizedKey = sanitizeFileName(finalPlayerKey);
-                            String jsonContent = gson.toJson(finalPlayerKey);
-                            String encryptedContent = encryptData(jsonContent);
-
-                            File playerFile = new File(punishmentDataFolder, sanitizedKey + ".dat");
-                            Files.writeString(playerFile.toPath(), encryptedContent);
+                            // Find the punishment ID from database and update it
+                            updatePunishmentActiveStatus(record, false, dbManager);
+                            getLogger().info("Real-time update: Marked punishment as expired: " +
+                                    record.punishmentType + " for " + record.playerName);
                         } catch (Exception e) {
-                            getLogger().warning("Failed to save real-time updated records for " + finalPlayerKey + ": " + e.getMessage());
+                            logDatabaseError("UpdatePunishmentStatus", e);
                         }
-                    });
+                    }
                 }
+
+                return records;
             }
+        } catch (Exception e) {
+            logDatabaseError("FindPlayerRecords", e);
         }
 
-        return foundRecords;
+        return null;
+    }
+    private static void updatePunishmentActiveStatus(PunishmentGuiPlugin.PunishmentRecord record,
+                                                     boolean active,
+                                                     DatabaseManager dbManager) {
+        try {
+            // If record has a case ID, use that to update
+            if (record.caseId != null && !record.caseId.isEmpty()) {
+                String sql = "UPDATE punishments SET active = ? WHERE case_id = ?";
+                try (PreparedStatement pstmt = dbManager.getConnection().prepareStatement(sql)) {
+                    pstmt.setBoolean(1, active);
+                    pstmt.setString(2, record.caseId);
+                    pstmt.executeUpdate();
+                }
+            } else {
+                // Fallback: Update based on player name, type, and timestamp
+                String sql = "UPDATE punishments SET active = ? WHERE player_name = ? COLLATE NOCASE " +
+                        "AND punishment_type = ? AND timestamp = ?";
+                try (PreparedStatement pstmt = dbManager.getConnection().prepareStatement(sql)) {
+                    pstmt.setBoolean(1, active);
+                    pstmt.setString(2, record.playerName);
+                    pstmt.setString(3, record.punishmentType);
+                    pstmt.setString(4, record.timestamp);
+                    pstmt.executeUpdate();
+                }
+            }
+        } catch (Exception e) {
+            logDatabaseError("UpdatePunishmentActiveStatus", e);
+        }
+    }
+    // Helper method to check ban evasion using database
+    public static void checkDiscordBanEvasion(String playerName, String playerIP, StringBuilder response) {
+        if (playerIP.equals("Unknown")) {
+            response.append("⚠️ Cannot check ban evasion - IP unknown\n");
+            return;
+        }
+
+        try {
+            if (databaseManager != null) {
+                // Get all players who have used this IP
+                List<String> playersOnIP = databaseManager.getPlayersOnIP(playerIP);
+                List<String> suspiciousPlayers = new ArrayList<>();
+
+                for (String storedPlayer : playersOnIP) {
+                    if (storedPlayer.equalsIgnoreCase(playerName)) continue;
+
+                    // Check if this player has active bans
+                    List<PunishmentGuiPlugin.PunishmentRecord> records = databaseManager.getPlayerPunishments(storedPlayer);
+                    if (records != null) {
+                        for (PunishmentGuiPlugin.PunishmentRecord record : records) {
+                            if ((record.punishmentType.equals("BAN") || record.punishmentType.equals("TEMPBAN")) && record.active) {
+                                suspiciousPlayers.add(storedPlayer);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!suspiciousPlayers.isEmpty()) {
+                    response.append("\n⚠️ **POSSIBLE BAN EVASION DETECTED**\n");
+                    response.append("Shares IP with banned player(s): ").append(String.join(", ", suspiciousPlayers)).append("\n");
+                }
+            }
+        } catch (Exception e) {
+            logDatabaseError("CheckBanEvasion", e);
+            response.append("⚠️ Error checking ban evasion\n");
+        }
     }
     public static List<PunishmentGuiPlugin.PunishmentRecord> filterRecordsByCategory(List<PunishmentGuiPlugin.PunishmentRecord> records, String category) {
         switch (category.toLowerCase()) {
@@ -1654,37 +1697,37 @@ public class Discord {
         return;
     }
 
-    public static void checkDiscordBanEvasion(String playerName, String playerIP, StringBuilder response) {
-        if (playerIP.equals("Unknown")) {
-            response.append("⚠️ Cannot check ban evasion - IP unknown\n");
-            return;
-        }
-
-        List<String> suspiciousPlayers = new ArrayList<>();
-
-        for (Map.Entry<String, String> entry : playerIPs.entrySet()) {
-            String storedPlayer = entry.getKey();
-            String storedIP = entry.getValue();
-
-            if (storedPlayer.equalsIgnoreCase(playerName)) continue;
-            if (!storedIP.equals(playerIP)) continue;
-
-            List<PunishmentGuiPlugin.PunishmentRecord> records = punishmentHistory.get(storedPlayer);
-            if (records != null) {
-                for (PunishmentGuiPlugin.PunishmentRecord record : records) {
-                    if ((record.punishmentType.equals("BAN") || record.punishmentType.equals("TEMPBAN")) && record.active) {
-                        suspiciousPlayers.add(storedPlayer);
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (!suspiciousPlayers.isEmpty()) {
-            response.append("\n⚠️ **POSSIBLE BAN EVASION DETECTED**\n");
-            response.append("Shares IP with banned player(s): ").append(String.join(", ", suspiciousPlayers)).append("\n");
-        }
-    }
+//    public static void checkDiscordBanEvasion(String playerName, String playerIP, StringBuilder response) {
+//        if (playerIP.equals("Unknown")) {
+//            response.append("⚠️ Cannot check ban evasion - IP unknown\n");
+//            return;
+//        }
+//
+//        List<String> suspiciousPlayers = new ArrayList<>();
+//
+//        for (Map.Entry<String, String> entry : playerIPs.entrySet()) {
+//            String storedPlayer = entry.getKey();
+//            String storedIP = entry.getValue();
+//
+//            if (storedPlayer.equalsIgnoreCase(playerName)) continue;
+//            if (!storedIP.equals(playerIP)) continue;
+//
+//            List<PunishmentGuiPlugin.PunishmentRecord> records = punishmentHistory.get(storedPlayer);
+//            if (records != null) {
+//                for (PunishmentGuiPlugin.PunishmentRecord record : records) {
+//                    if ((record.punishmentType.equals("BAN") || record.punishmentType.equals("TEMPBAN")) && record.active) {
+//                        suspiciousPlayers.add(storedPlayer);
+//                        break;
+//                    }
+//                }
+//            }
+//        }
+//
+//        if (!suspiciousPlayers.isEmpty()) {
+//            response.append("\n⚠️ **POSSIBLE BAN EVASION DETECTED**\n");
+//            response.append("Shares IP with banned player(s): ").append(String.join(", ", suspiciousPlayers)).append("\n");
+//        }
+//    }
 
     public static void deleteDiscordMessage(String messageId) {
         try {

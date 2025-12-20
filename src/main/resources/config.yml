@@ -1,23 +1,89 @@
 DemoFeatures:
-  #Ignore this line for now, it's just here during like testing or new features
+#Ignore this line for now, it's just here during like testing or new features
 
 BuiltinSystems:
-  EnforcementModule: false #  Creating the ban, unban, mute, kick, tempban. Meaning like if the game will make this the primary punishment system
+  EnforcementModule: false
   # UNSURE atm if this will work, testing it out but if it doesn't work in the current version I will update it as soon as possible
 
-bedrock-prefix: "." # change this to bedrock tag
-Server-name: "My server" # Change this to the server name, it will be displayed in the discord notification
+bedrock-prefix: "."
+Server-name: "My server"
 
 debug:
-  active: false # Set to true to enable debug information
+  active: false
+
+case-id-system:
+  enabled: true  # Set to false to disable case IDs
+  append-to-reason: true  # Automatically adds "(Case ID: XXX)" to punishment reasons
+  prefix: "CASE"  # The prefix before the random part
+  id-length: 6  # How many random characters (recommended: 6-8)
+  character-set: "ALPHANUMERIC"  # Options: ALPHANUMERIC, NUMERIC, or ALPHA
+  allow-discord-case-usage: false
+  # Download PunishmentSystemCaseLookup  for this case system to work in a way of adding it for tickets and etc
+  # When enabled, other plugins can access case data through API
+  # The separate Discord bot plugin will handle all Discord functionality for the cases
 
 discord:
   bot-token: "YOUR_BOT_TOKEN_HERE"
   channel-id: "YOUR_CHANNEL_ID_HERE"
-  bot-id: "YOUR_BOT_ID_HERE" # Backup function
-  active: false  # Set to true to enable Discord integration
+  bot-id: "YOUR_BOT_ID_HERE"
+  active: false
   custom-status: "Punishment Logger 3000"
-  debug-logging: false # Enable for debugging info
+  debug-logging: false
+
+database: # Required
+  enabled: true # SHOULD BE LEFT ON TRUE, will remove in the future this from being called but for right now it needs to be here else it will brick itself.
+  error-log-retention-days: 30
+  type: "sqlite" # Never read this value so should be safe to delete
+  migration:
+    auto-migrate-from-files: true
+    keep-old-files: true
+
+point-system:
+  enabled: true
+
+  punishment-points:
+    BAN: 100
+    TEMPBAN: 50
+    MUTE: 25
+    TEMPMUTE: 20
+    KICK: 10
+    IPBAN: 150
+    BANEVADING: 150
+    UNBAN: -20
+    UNMUTE: -10
+    IPUNBAN: -30
+
+  thresholds:
+    - points: 50
+      action: alert_staff
+      message: "&e{player} has reached 50 points! Monitor their behavior."
+
+    - points: 100
+      action: alert_staff
+      message: "&6{player} has reached 100 points! Consider stricter action."
+
+    - points: 150
+      action: alert_staff
+      message: "&c{player} has reached 150 points! High risk player."
+
+    - points: 200
+      action: tempban
+      message: "&cAutomatic 7-day tempban - {points} points reached"
+
+    - points: 500
+      action: ban
+      message: "&4Automatic permanent ban - {points} points reached"
+
+  alerts:
+    enabled: true
+    notify-staff-on-punishment: true # Never read this value so should be safe to delete
+    show-points-in-message: true # Never read this value so should be safe to delete
+
+  display:
+    show-in-discord: true
+    show-in-history: true
+    show-on-join: true
+    staff-only: true # Never read this value so should be safe to delete
 
 Punishment-Reasons:
   - "Fly Hacks"
@@ -39,8 +105,6 @@ Punishment-Reasons:
   - "Advertising"
   - "Hoppering loot"
 
-
-
 ban-reason-durations:
   Fly_Hacks: 7d
   Speed_Hacks: 5d
@@ -61,7 +125,6 @@ ban-reason-durations:
   Advertising: 7d
   Hoppering_loot: 3d
 
-
 mute-reason-durations:
   Fly_Hacks: 30m
   Speed_Hacks: 30m
@@ -81,4 +144,3 @@ mute-reason-durations:
   Delay_Package: 3d
   Griefing: 1m
   Hoppering_loot: 3h
-

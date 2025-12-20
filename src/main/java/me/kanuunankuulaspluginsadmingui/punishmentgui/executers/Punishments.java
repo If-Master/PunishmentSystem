@@ -122,10 +122,29 @@ public class Punishments {
             String finalReasonString = reasonString;
             String staffName = player.getName();
 
+            // Temporary holder for case ID that will be generated in logPunishment
+            final String[] generatedCaseId = {null};
+
             FoliaUtils.runAsync(getInstance(), () -> {
                 try {
+                    // Log the punishment and get the case ID back
                     logPunishment(session.targetPlayer, session.punishmentType, finalReasonString, finalDuration, staffName);
-                    getPluginLogger().info("Logged GUI punishment by " + staffName + " against " + session.targetPlayer);
+
+                    // Get the most recent punishment record for this player to retrieve the case ID
+                    if (databaseManager != null && getInstance().getConfig().getBoolean("case-id-system.enabled", false)) {
+                        try {
+                            java.util.List<PunishmentGuiPlugin.PunishmentRecord> records =
+                                    databaseManager.getPlayerPunishments(session.targetPlayer);
+                            if (!records.isEmpty()) {
+                                generatedCaseId[0] = records.get(0).caseId;
+                            }
+                        } catch (Exception e) {
+                            getPluginLogger().warning("Error retrieving case ID: " + e.getMessage());
+                        }
+                    }
+
+                    getPluginLogger().info("Logged GUI punishment by " + staffName + " against " + session.targetPlayer +
+                            (generatedCaseId[0] != null ? " (Case ID: " + generatedCaseId[0] + ")" : ""));
                 } catch (Exception logError) {
                     getPluginLogger().warning("Error logging GUI punishment: " + logError.getMessage());
                 }
@@ -133,9 +152,24 @@ public class Punishments {
 
             FoliaUtils.runGlobalTask(getInstance(), () -> {
                 try {
-                    player.sendMessage(ChatColor.YELLOW + "Executing: " + command);
+                    // Build the final command with case ID appended if enabled
+                    String finalCommand = command;
 
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+                    if (getInstance().getConfig().getBoolean("case-id-system.enabled", false) &&
+                            getInstance().getConfig().getBoolean("case-id-system.append-to-reason", true) &&
+                            generatedCaseId[0] != null) {
+
+                        // For UNBAN, we don't append case ID to the command as it doesn't use reasons
+                        if (!session.punishmentType.equals("UNBAN")) {
+                            finalCommand = finalCommand + " (Case ID: " + generatedCaseId[0] + ")";
+                        }
+
+                        player.sendMessage(ChatColor.GRAY + "Case ID: " + ChatColor.YELLOW + generatedCaseId[0]);
+                    }
+
+                    player.sendMessage(ChatColor.YELLOW + "Executing: " + finalCommand);
+
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), finalCommand);
 
                     player.sendMessage(ChatColor.GREEN + "Punishment executed!");
 

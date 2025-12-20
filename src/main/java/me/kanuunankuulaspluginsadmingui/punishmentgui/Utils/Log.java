@@ -11,21 +11,12 @@ import static me.kanuunankuulaspluginsadmingui.punishmentgui.discord.Discord.*;
 public class Log {
     public static void logPunishment(String playerName, String punishmentType, String reason, String duration, String staffMember) {
         try {
-            // getPluginLogger().info("=== LOG PUNISHMENT START ===");
-            // getPluginLogger().info("Player: " + playerName);
-            // getPluginLogger().info("Type: " + punishmentType);
-            // getPluginLogger().info("Reason: " + reason);
-            // getPluginLogger().info("Duration: " + duration);
-            // getPluginLogger().info("Staff: " + staffMember);
-
-            // Get staff UUID
             String staffUUID = "Console";
             Player staffPlayer = Bukkit.getPlayer(staffMember);
             if (staffPlayer != null) {
                 staffUUID = staffPlayer.getUniqueId().toString();
             }
 
-            // Get player info
             String playerUUID = "Unknown";
             String playerIP = "Unknown";
 
@@ -33,23 +24,21 @@ public class Log {
             if (targetPlayer != null) {
                 playerUUID = targetPlayer.getUniqueId().toString();
                 playerIP = cleanIP(targetPlayer.getAddress().getAddress().getHostAddress());
-                // getPluginLogger().info("Target player is ONLINE");
             } else {
-                // Try to get offline player info
                 OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(playerName);
                 if (offlinePlayer.hasPlayedBefore()) {
                     playerUUID = offlinePlayer.getUniqueId().toString();
                 }
-
-                // Try to get cached IP
-                playerIP = playerIPs.getOrDefault(playerName.toLowerCase(), "Unknown");
-                // getPluginLogger().info("Target player is OFFLINE");
+                // Try to get IP from database
+                if (databaseManager != null) {
+                    try {
+                        playerIP = databaseManager.getLatestPlayerIP(playerName);
+                    } catch (Exception e) {
+                        playerIP = "Unknown";
+                    }
+                }
             }
 
-            // getPluginLogger().info("Player UUID: " + playerUUID);
-            // getPluginLogger().info("Player IP: " + playerIP);
-
-            // Create punishment record
             PunishmentGuiPlugin.PunishmentRecord record = new PunishmentGuiPlugin.PunishmentRecord(
                     playerName,
                     playerUUID,
@@ -61,34 +50,53 @@ public class Log {
                     playerIP
             );
 
-            // getPluginLogger().info("Created punishment record");
+            int points = PointsManager.calculatePoints(punishmentType, getInstance().getConfig());
 
-            // Save to file
-            String playerKey = playerName.toLowerCase();
-            savePunishmentRecord(playerKey, record);
-            // getPluginLogger().info("Saved punishment record to file");
+            // Save to database
+            FoliaUtils.runAsync(getInstance(), () -> {
+                boolean savedToDatabase = false;
 
-            // Send to Discord
-            // getPluginLogger().info("Attempting Discord notification...");
-            // getPluginLogger().info("Discord Active: " + discordActive);
-            // getPluginLogger().info("Discord Enabled: " + discordEnabled);
-            // getPluginLogger().info("JDA Status: " + (jda != null ? jda.getStatus() : "NULL"));
+                try {
+                    if (databaseManager != null && getInstance().getConfig().getBoolean("database.enabled", true)) {
+                        databaseManager.savePunishment(record, points);
+                        savedToDatabase = true;
 
-            if (discordActive && discordEnabled) {
-                // getPluginLogger().info("Calling sendDiscordNotification()");
-                sendDiscordNotification(record);
-                // getPluginLogger().info("Discord notification sent successfully");
-            } else {
-                // getPluginLogger().warning("Discord notification SKIPPED");
-                // getPluginLogger().warning("  - discordActive: " + discordActive);
-                // getPluginLogger().warning("  - discordEnabled: " + discordEnabled);
-                // getPluginLogger().warning("  - JDA: " + (jda != null ? "Connected" : "NULL"));
-            }
+                        int totalPoints = databaseManager.getPlayerPoints(playerName);
+                        PointsManager.checkPointThresholds(playerName, totalPoints, getInstance().getConfig());
 
-            // getPluginLogger().info("=== LOG PUNISHMENT END ===");
+                        getPluginLogger().info(String.format("Logged %s for %s to database (+%d points, total: %d)",
+                                punishmentType, playerName, points, totalPoints));
+                    } else {
+                        // Database is disabled, log error
+                        getPluginLogger().severe("Cannot save punishment - database is disabled!");
+                        logError("LogPunishment", "Database is disabled, punishment not saved: " + punishmentType + " for " + playerName);
+                    }
+                } catch (Exception e) {
+                    getPluginLogger().severe("Failed to save punishment to database: " + e.getMessage());
+                    logDatabaseError("SavePunishment", e);
+                    savedToDatabase = false;
+                }
+
+                // Discord notification (if enabled)
+                if (discordActive && discordEnabled) {
+                    try {
+                        sendDiscordNotification(record);
+                    } catch (Exception e) {
+                        getPluginLogger().warning("Failed to send Discord notification: " + e.getMessage());
+                        logError("DiscordNotification", "Failed to send notification: " + e.getMessage());
+                    }
+                }
+
+                // Log warning if save failed
+                if (!savedToDatabase) {
+                    getPluginLogger().severe("CRITICAL: Punishment was not saved to database!");
+                    logError("SavePunishment", "Punishment not saved - " + punishmentType + " for " + playerName + " by " + staffMember);
+                }
+            });
 
         } catch (Exception e) {
-            // getPluginLogger().severe("ERROR in logPunishment: " + e.getMessage());
+            getPluginLogger().severe("Error logging punishment: " + e.getMessage());
+            logDatabaseError("LogPunishment", e);
             e.printStackTrace();
         }
     }

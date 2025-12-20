@@ -11,7 +11,6 @@ A comprehensive Minecraft punishment management plugin with GUI interface, Disco
 - **Punishment History** - Track and view complete punishment history for any player
 - **Essentials Integration** - Seamless integration with EssentialsX
 - **Folia Support** - Compatible with Folia server software
-- **Encrypted Data Storage** - Secure storage of punishment data with AES encryption
 - **Customizable Reasons** - Pre-configured punishment reasons with custom durations
 - **Bedrock Player Support** - Handles Bedrock Edition players with custom prefixes
 - **Auto-Update System** - Built-in update checker and downloader
@@ -290,9 +289,15 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 - Public release
 - Some fixes
 
+### Version 1.1.0
+- Complete rehall of the saving code
+- API for PunishmentSystemCaseLookup
+- Points system
+- 
+
 
 ---
 
 **Author:** Kanuunankuula [If_Master]  
-**Version:** 1.0.5  
+**Version:** 1.1.0  
 **Minecraft Version:** 1.21+
