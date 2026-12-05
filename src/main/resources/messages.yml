@@ -1,0 +1,257 @@
+# ======================================================================
+#  PunishmentSystem - messages.yml
+# ======================================================================
+#  Every text the plugin shows can be changed here. Use /punish reload to apply.
+#
+#  FORMATTING: MiniMessage  <red> <bold> <#ff5555> <gradient:red:gold>text</gradient> <click:...>
+#              and classic codes  &c &l &#ff5555  both work. A list = one line per entry.
+#  PLACEHOLDERS (use as {name}):
+#    {player} {staff} {reason} {type} {duration} {expires} {remaining}
+#    {case_id} {points} {server} {date} {appeal}
+#  (not every placeholder has a value in every message - e.g. {expires} is "Never" for permanent bans)
+# ======================================================================
+
+prefix: "<dark_gray>[<red>Punish</red>]</dark_gray> "
+
+words:
+  never: "Never"
+  permanent: "Permanent"
+  none: "N/A"
+  staff-hidden: "Staff Team"      # shown instead of the staff name when screens.hide-staff-name is true
+  unknown-reason: "No reason specified"
+  "yes": "Yes"
+  "no": "No"
+
+# ----------------------------------------------------------------------
+#  What the PUNISHED PLAYER sees
+# ----------------------------------------------------------------------
+screens:
+  ban:
+    - ""
+    - "<dark_red><bold>YOU HAVE BEEN BANNED</bold>"
+    - ""
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Duration: <red>Permanent"
+    - "<gray>Case ID: <yellow>{case_id}"
+    - ""
+    - "<gray>Think this is a mistake? Appeal at <aqua>{appeal}"
+    - "<dark_gray>{server}"
+
+  tempban:
+    - ""
+    - "<red><bold>YOU HAVE BEEN TEMPORARILY BANNED</bold>"
+    - ""
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Duration: <gold>{duration} <dark_gray>(until {expires})"
+    - "<gray>Case ID: <yellow>{case_id}"
+    - ""
+    - "<gray>Appeal at <aqua>{appeal}"
+    - "<dark_gray>{server}"
+
+  kick:
+    - ""
+    - "<yellow><bold>YOU HAVE BEEN KICKED</bold>"
+    - ""
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Case ID: <yellow>{case_id}"
+    - ""
+    - "<dark_gray>You may rejoin right away - please follow the rules."
+
+  # Sent in chat to an online player when they are muted
+  mute:
+    - "<red><bold>You have been muted</bold>"
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Duration: <gold>{duration} <dark_gray>(until {expires})"
+    - "<gray>Case ID: <yellow>{case_id}"
+
+  # Kick screen when a staff member wipes a player's data without banning
+  wipe:
+    - "<dark_red><bold>YOUR PLAYER DATA HAS BEEN RESET</bold>"
+    - ""
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Case ID: <yellow>{case_id}"
+
+  # Shown when a banned player tries to JOIN (looked up from the punishment database)
+  login-ban:
+    - ""
+    - "<dark_red><bold>YOU ARE BANNED FROM THIS SERVER</bold>"
+    - ""
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Banned on: <white>{date}"
+    - "<gray>Duration: <red>Permanent"
+    - "<gray>Case ID: <yellow>{case_id}"
+    - ""
+    - "<gray>Appeal at <aqua>{appeal}"
+
+  login-tempban:
+    - ""
+    - "<red><bold>YOU ARE TEMPORARILY BANNED</bold>"
+    - ""
+    - "<gray>Reason: <white>{reason}"
+    - "<gray>Time left: <gold>{remaining} <dark_gray>(until {expires})"
+    - "<gray>Case ID: <yellow>{case_id}"
+    - ""
+    - "<gray>Appeal at <aqua>{appeal}"
+
+# ----------------------------------------------------------------------
+#  Public announcements (turn off with broadcast.enabled in config.yml)
+# ----------------------------------------------------------------------
+broadcast:
+  silent-tag: "<dark_gray>[Silent] "
+  ban: "<dark_red>{player} <gray>was permanently banned by <white>{staff}<gray> for <yellow>{reason}"
+  tempban: "<red>{player} <gray>was banned for <gold>{duration}<gray> by <white>{staff}<gray> for <yellow>{reason}"
+  kick: "<yellow>{player} <gray>was kicked by <white>{staff}<gray> for <yellow>{reason}"
+  mute: "<gold>{player} <gray>was muted for <gold>{duration}<gray> by <white>{staff}<gray> for <yellow>{reason}"
+  unban: "<green>{player} <gray>was unbanned by <white>{staff}"
+
+# ----------------------------------------------------------------------
+#  Feedback to the staff member
+# ----------------------------------------------------------------------
+staff:
+  done: "<green>Done: <white>{type}<green> on <white>{player}<green> - case <yellow>{case_id}<green>, now at <white>{points}<green> points."
+  bypass: "<red>{player} has bypass permission and cannot be punished."
+  self: "<red>You cannot punish yourself."
+  invalid-name: "<red>Invalid username: {player}"
+  no-permission: "<red>You don't have permission for that."
+  no-wipe-permission: "<red>You don't have permission to wipe player data (punishmentsystem.wipe)."
+  wipe-queued: "<yellow>Data wipe for <white>{player}<yellow> is queued - it runs a few seconds after they disconnect."
+  error: "<red>Error executing punishment: {error}"
+
+wipe:
+  usage: "<red>Usage: /punish wipe <player>"
+  confirm-hint: "<yellow>This permanently moves {player}'s inventory, ender chest, stats and advancements out of the world. Run <white>/punish wipe {player} confirm<yellow> to continue."
+  done: "<green>Wiped <white>{count}<green> data file(s) for <white>{player}<green>. Undo with <white>/punish restore {player}<green>."
+  no-data: "<yellow>No world data files were found for {player}."
+  aborted-online: "<red>Wipe for {player} aborted - they were online again. Kick or ban them first, then retry."
+  failed: "<red>Wipe for {player} failed: {error}"
+  restore-usage: "<red>Usage: /punish restore <player> [force]"
+  no-backup: "<yellow>No backup found for {player}."
+  restored: "<green>Restored <white>{count}<green> file(s) for <white>{player}<green>."
+  restore-failed: "<red>Restore failed: {error}"
+
+# ----------------------------------------------------------------------
+#  Dialog menu texts
+# ----------------------------------------------------------------------
+dialog:
+  cancel: "<red>Cancel"
+  back: "<gray>Back"
+  close: "<gray>Close"
+
+  type-names:
+    MUTE: "Mute"
+    TEMPBAN: "Temporary ban"
+    BAN: "Permanent ban"
+    KICK: "Kick"
+    UNBAN: "Unban"
+    WIPE: "Data wipe"
+
+  select:
+    title: "<dark_red><bold>Punishment menu"
+    intro: "<gray>Pick an online player ({online} online) or type any name below."
+    online-label: "<white>Online player"
+    none-option: "<dark_gray>- none selected -"
+    name-label: "<white>Or type a name <gray>(also works for offline players)"
+    protected-tag: " <red>[PROTECTED]"
+    continue: "<green>Continue"
+    continue-tip: "<gray>Choose what to do with this player"
+    error-invalid: "<red>'{player}' is not a valid player name."
+    error-self: "<red>You cannot punish yourself."
+    error-protected: "<red>{player} has bypass permission and cannot be punished."
+
+  type:
+    title: "<dark_red><bold>Punish {player}"
+    summary: "<gray>Status: <white>{status}<gray>  |  Points: <yellow>{points}<gray>  |  Past records: <white>{records}"
+    status-online: "Online"
+    status-offline: "Offline"
+    mute: "<gold>Mute"
+    mute-tip: "<gray>Stop the player from chatting"
+    tempban: "<red>Temporary ban"
+    tempban-tip: "<gray>Ban for a duration based on the reasons"
+    ban: "<dark_red>Permanent ban"
+    ban-tip: "<gray>Ban without an end date"
+    kick: "<yellow>Kick"
+    kick-tip: "<gray>Remove the player from the server"
+    unban: "<green>Unban"
+    unban-tip: "<gray>Lift the ban"
+    history: "<aqua>History"
+    history-tip: "<gray>View earlier punishments"
+    wipe: "<dark_red>Wipe data only"
+    wipe-tip: "<gray>Kick and reset inventory, stats and advancements"
+
+  details:
+    title: "<dark_red><bold>{type}: {player}"
+    intro: "<gray>Click the reasons that apply. Durations add together."
+    summary: "<gray>Selected: <white>{count}<gray>  |  Duration: <gold>{duration}<gray>  |  Custom: <white>{custom}"
+    reason-on: "<green>✔ {reason}"
+    reason-off: "<white>{reason}"
+    reason-tip: "<gray>Adds {duration}"
+    reason-tip-untimed: "<gray>Click to select or unselect"
+    filler: "<dark_gray>·"
+    custom-btn: "<aqua>Custom reason"
+    custom-btn-set: "<aqua>Custom: <white>{custom}"
+    custom-tip: "<gray>Write your own reason"
+    duration-btn-auto: "<gold>Duration: {duration}"
+    duration-btn-set: "<gold>Duration: <white>{duration}*"
+    duration-tip: "<gray>Click to type a manual duration<newline><dark_gray>* = manual, otherwise automatic"
+    silent-on: "<aqua>Silent: <green>ON"
+    silent-off: "<aqua>Silent: <gray>OFF"
+    silent-tip: "<gray>Silent = only staff see the announcement"
+    wipe-on: "<red>Wipe data: <green>ON"
+    wipe-off: "<red>Wipe data: <gray>OFF"
+    wipe-tip: "<gray>Reset inventory, ender chest and stats after they leave"
+    clear: "<red>Clear"
+    next: "<green>Next >>"
+    error-no-reason: "<red>Select at least one reason or write a custom one."
+    error-duration: "<red>Invalid duration. Use a number plus s, m, h, d, w, M or y - for example 3d or 12h."
+    intro-checkbox: "<gray>Tick every reason that applies. Durations add together."
+    reason-label: "<white>{reason}"
+    reason-label-timed: "<white>{reason} <gray>({duration})"
+    custom-label: "<white>Custom reason <gray>(optional)"
+    duration-label: "<white>Duration override <gray>(e.g. 3d, 12h - empty = automatic)"
+    silent-label: "<white>Silent <gray>(only staff see the announcement)"
+    wipe-label: "<dark_red>Also wipe their player data <gray>(inventory, ender chest, stats)"
+    intro-hybrid: "<gray>Write a custom reason if needed, then click the reasons that apply."
+    reason-box-on: "<green>[x] {reason}"
+    reason-box-off: "<gray>[ ] {reason}"
+    flow-intro: "<gray>Click a reason to tick it. Durations add together."
+    reason-flow-on: "<green>[x]{reason}"
+    reason-flow-off: "<gray>[ ]{reason}"
+    flow-separator: " <dark_gray>|</dark_gray> "
+
+  save: "<green>Save"
+  extras:
+    intro: "<gray>Selected reasons: <white>{count}<gray>  |  Duration: <gold>{duration}<newline><gray>Add a custom reason or options if needed."
+  custom:
+    title: "<dark_red><bold>Custom reason"
+    intro: "<gray>Shown to the player and saved in their history."
+    label: "<white>Reason"
+
+  duration:
+    title: "<dark_red><bold>Manual duration"
+    intro: "<gray>A number plus s, m, h, d, w, M or y - for example <white>3d<gray> or <white>12h<gray>. Leave empty to use the automatic duration."
+    label: "<white>Duration"
+    error: "<red>Invalid duration. Use for example 3d or 12h."
+
+  confirm:
+    title: "<dark_red><bold>Confirm"
+    summary:
+      - "<gray>Player: <white>{player}"
+      - "<gray>Action: <white>{type}"
+      - "<gray>Reason: <white>{reason}"
+      - "<gray>Duration: <white>{duration}"
+      - "<gray>Silent: <white>{silent}"
+    preview-header: "<dark_gray>--- What the player will see ---"
+    wipe-warning: "<dark_red><bold>WARNING:</bold> <red>{player}'s inventory, ender chest, stats and advancements will be moved out of the world after they disconnect."
+    wipe-name-label: "<white>Type <yellow>{player}<white> to confirm the wipe"
+    yes-agree: "<green>Confirm"
+    yes-tip: "<gray>Carry out the punishment"
+    error-name: "<red>The name you typed does not match. Wipe not confirmed."
+
+  history:
+    title: "<dark_purple><bold>History: {player} <gray>({page}/{pages})"
+    entry: "<yellow>{type} <gray>{date} <dark_gray>- {status}<newline><gray>Reason: <white>{reason}<newline><gray>Duration: <white>{duration}<gray> | Staff: <white>{staff}<gray> | Case: <white>{case_id}"
+    empty: "<gray>No punishment history found for {player}."
+    active: "active"
+    inactive: "inactive"
+    prev: "<yellow>Previous"
+    next: "<yellow>Next"

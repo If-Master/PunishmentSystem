@@ -10,6 +10,15 @@ import static me.kanuunankuulaspluginsadmingui.punishmentgui.discord.Discord.*;
 
 public class Log {
     public static void logPunishment(String playerName, String punishmentType, String reason, String duration, String staffMember) {
+        logPunishment(playerName, punishmentType, reason, duration, staffMember, false);
+    }
+
+    /**
+     * @param blocking if true the database save runs on the CALLING thread (call this from an async thread)
+     *                 and the returned record already carries its case ID. If false it behaves like before:
+     *                 saving happens in the background and the returned record has no case ID yet.
+     */
+    public static PunishmentGuiPlugin.PunishmentRecord logPunishment(String playerName, String punishmentType, String reason, String duration, String staffMember, boolean blocking) {
         try {
             String staffUUID = "Console";
             Player staffPlayer = Bukkit.getPlayer(staffMember);
@@ -53,7 +62,7 @@ public class Log {
             int points = PointsManager.calculatePoints(punishmentType, getInstance().getConfig());
 
             // Save to database
-            FoliaUtils.runAsync(getInstance(), () -> {
+            Runnable saveTask = () -> {
                 boolean savedToDatabase = false;
 
                 try {
@@ -92,12 +101,20 @@ public class Log {
                     getPluginLogger().severe("CRITICAL: Punishment was not saved to database!");
                     logError("SavePunishment", "Punishment not saved - " + punishmentType + " for " + playerName + " by " + staffMember);
                 }
-            });
+            };
+
+            if (blocking) {
+                saveTask.run();
+            } else {
+                FoliaUtils.runAsync(getInstance(), saveTask);
+            }
+            return record;
 
         } catch (Exception e) {
             getPluginLogger().severe("Error logging punishment: " + e.getMessage());
             logDatabaseError("LogPunishment", e);
             e.printStackTrace();
+            return null;
         }
     }
 }

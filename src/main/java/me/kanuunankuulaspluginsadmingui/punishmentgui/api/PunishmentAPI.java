@@ -5,8 +5,6 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 
-
-// To allow other people to create custom like 3rd party here's the API steps by steps
 /**
  * Public API for accessing punishment data
  * Other plugins can use this class to interact with the punishment system

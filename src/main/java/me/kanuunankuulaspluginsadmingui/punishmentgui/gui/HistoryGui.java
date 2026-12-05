@@ -115,6 +115,6 @@ public class HistoryGui {
             return;
         }
 
-        openPunishmentHistoryGUI(player, targetPlayer, records);
+        MenuRouter.openHistory(player, targetPlayer, records);
     }
 }

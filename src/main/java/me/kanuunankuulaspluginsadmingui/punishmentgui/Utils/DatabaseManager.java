@@ -26,6 +26,7 @@ public class DatabaseManager {
 
     public DatabaseManager(Plugin plugin) {
         this.plugin = plugin;
+        plugin.getDataFolder().mkdirs();
         this.dbFile = new File(plugin.getDataFolder(), "punishments.db");
         this.encryptionKey = generateOrLoadDatabaseKey();
         this.secureRandom = new SecureRandom();
@@ -114,7 +115,6 @@ public class DatabaseManager {
         )
     """;
 
-        // Note: case_id will be added by migrateDatabase() if table already exists
         String punishmentsTable = """
         CREATE TABLE IF NOT EXISTS punishments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -178,7 +178,6 @@ public class DatabaseManager {
     """;
 
         try (Statement stmt = connection.createStatement()) {
-            // Create all tables first
             stmt.execute(playerIPsTable);
             stmt.execute(ipPlayersTable);
             stmt.execute(punishmentsTable);
@@ -187,7 +186,6 @@ public class DatabaseManager {
             stmt.execute(ipBansTable);
             stmt.execute(errorLogTable);
 
-            // Create basic indexes (not case_id yet - that comes after migration)
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_player_name ON punishments(player_name)");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_player_uuid ON punishments(player_uuid)");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_timestamp ON punishments(timestamp)");
@@ -206,7 +204,6 @@ public class DatabaseManager {
 
     private void migrateDatabase() throws SQLException {
         try (Statement stmt = connection.createStatement()) {
-            // Check what columns exist in the punishments table
             ResultSet rsPunishments = stmt.executeQuery("PRAGMA table_info(punishments)");
             boolean hasReasonEncrypted = false;
             boolean hasPlayerIPEncrypted = false;
@@ -224,33 +221,26 @@ public class DatabaseManager {
             }
             rsPunishments.close();
 
-            // Add case_id column if it doesn't exist
             if (!hasCaseId) {
                 plugin.getLogger().info("Adding case_id column to punishments table...");
                 try {
                     stmt.execute("ALTER TABLE punishments ADD COLUMN case_id TEXT");
                     plugin.getLogger().info("✓ case_id column added successfully");
 
-                    // Now create the index and unique constraint
                     stmt.execute("CREATE INDEX IF NOT EXISTS idx_case_id ON punishments(case_id)");
-                    // Note: Can't add UNIQUE constraint to existing column in SQLite easily
-                    // But the index will help performance
 
                     plugin.getLogger().info("✓ case_id index created successfully");
                 } catch (SQLException e) {
                     plugin.getLogger().warning("Could not add case_id column: " + e.getMessage());
                 }
             } else {
-                // case_id already exists, make sure index exists
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_case_id ON punishments(case_id)");
             }
 
-            // Handle encryption migration if needed
             if (!hasReasonEncrypted || !hasPlayerIPEncrypted) {
                 plugin.getLogger().info("Migrating punishments table to encrypted columns...");
 
                 try {
-                    // Check if old columns exist
                     boolean hasOldReason = false;
                     boolean hasOldIP = false;
 
@@ -289,7 +279,6 @@ public class DatabaseManager {
                         plugin.getLogger().info("Migrating player_ip column to encrypted...");
                         stmt.execute("ALTER TABLE punishments ADD COLUMN player_ip_encrypted TEXT");
 
-                        // Copy and encrypt data
                         ResultSet rs = stmt.executeQuery("SELECT id, player_ip FROM punishments WHERE player_ip IS NOT NULL");
                         while (rs.next()) {
                             int id = rs.getInt("id");
@@ -318,10 +307,6 @@ public class DatabaseManager {
     }
     // ==================== CASE ID SYSTEM ====================
 
-    /**
-     * Generates a unique case ID based on config settings
-     * @return A unique case ID string
-     */
     public String generateUniqueCaseId() throws SQLException {
         if (!plugin.getConfig().getBoolean("case-id-system.enabled", false)) {
             return null;
@@ -365,9 +350,6 @@ public class DatabaseManager {
         return caseId;
     }
 
-    /**
-     * Checks if a case ID already exists in the database
-     */
     private boolean caseIdExists(String caseId) throws SQLException {
         String sql = "SELECT COUNT(*) FROM punishments WHERE case_id = ?";
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
@@ -377,10 +359,6 @@ public class DatabaseManager {
         }
     }
 
-    /**
-     * Retrieves a punishment record by case ID
-     * This method can be called by other plugins
-     */
     public PunishmentGuiPlugin.PunishmentRecord getPunishmentByCaseId(String caseId) throws Exception {
         String sql = "SELECT * FROM punishments WHERE case_id = ?";
 
@@ -411,9 +389,6 @@ public class DatabaseManager {
         return null;
     }
 
-    /**
-     * Gets all case IDs for a specific player
-     */
     public List<String> getPlayerCaseIds(String playerName) throws SQLException {
         List<String> caseIds = new ArrayList<>();
         String sql = "SELECT case_id FROM punishments WHERE player_name = ? COLLATE NOCASE AND case_id IS NOT NULL ORDER BY timestamp DESC";
@@ -615,7 +590,6 @@ public class DatabaseManager {
             pstmt.executeUpdate();
         }
 
-        // Store the case ID in the record for later use
         record.caseId = caseId;
 
         if (!record.playerIP.equals("Unknown")) {

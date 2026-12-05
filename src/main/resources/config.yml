@@ -12,7 +12,7 @@ debug:
   active: false
 
 case-id-system:
-  enabled: true  # Set to false to disable case IDs
+  enabled: false  # Set to false to disable case IDs
   append-to-reason: true  # Automatically adds "(Case ID: XXX)" to punishment reasons
   prefix: "CASE"  # The prefix before the random part
   id-length: 6  # How many random characters (recommended: 6-8)
@@ -37,6 +37,7 @@ database: # Required
   migration:
     auto-migrate-from-files: true
     keep-old-files: true
+
 
 point-system:
   enabled: true
@@ -144,3 +145,54 @@ mute-reason-durations:
   Delay_Package: 3d
   Griefing: 1m
   Hoppering_loot: 3h
+
+# ======================================================================
+# Menu
+# ======================================================================
+menu:
+  # AUTO   = dialog menu on Paper 1.21.7+, otherwise the old chest GUI
+  # DIALOG = same as AUTO but logs a warning if dialogs are unavailable
+  # CHEST  = always use the old chest GUI
+  type: AUTO
+  dialog-for-bedrock: false      # Bedrock players (via Geyser) get the chest GUI unless you turn this on
+  show-player-summary: true      # show points / past records at the top of the action dialog
+
+dialog:
+  show-preview: true             # show the player's kick/ban screen in the confirmation dialog
+  max-columns: 4        # most buttons per row (1-6)
+  button-width: 0       # 0 = automatic from the longest reason
+  width-budget: 470     # approximate total width in pixels used to decide the column count
+  layout: FLOW
+  flow-width: 300
+
+
+# ======================================================================
+# What the punished player sees (texts are in messages.yml)
+# ======================================================================
+screens:
+  enabled: true                  # replace the ban plugin's kick message with the templates in messages.yml
+  show-login-screen: true        # also customise the screen shown when a banned player tries to join
+  hide-staff-name: false         # show words.staff-hidden instead of the staff member's name
+  appeal-url: "https://discord.gg/yourserver"   # {appeal}
+  date-format: "yyyy-MM-dd HH:mm"
+
+broadcast:
+  enabled: true                  # public announcement when someone is punished (see broadcast.* in messages.yml)
+
+# ======================================================================
+# Player data wipe (permission: punishmentsystem.wipe)
+# Removes inventory, ender chest, position, stats and advancements of a caught cheater.
+# It runs a few seconds AFTER the player has disconnected, otherwise the server would just save the data again.
+# ======================================================================
+data-wipe:
+  enabled: true
+  require-name-confirmation: true   # staff must type the player's name in the dialog
+  backup: true                      # move files to plugins/PunishmentSystem/wiped-data/ instead of deleting
+  backup-retention-days: 14         # 0 = keep backups forever; undo with /punish restore <player>
+  delay-seconds: 3
+  # Leave 'paths' empty to use the built-in list (covers both the old playerdata/ layout and the 26.1+ players/ layout).
+  paths: []
+  # Extra files to wipe too. Placeholders: {world} {plugins} {uuid} {name}. Example (EssentialsX homes/balance/etc.):
+  # extra-paths:
+  #   - "{plugins}/Essentials/userdata/{uuid}.yml"
+  extra-paths: []

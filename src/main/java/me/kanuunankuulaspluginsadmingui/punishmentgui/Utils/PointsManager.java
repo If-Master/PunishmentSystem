@@ -25,6 +25,7 @@ public class PointsManager {
             case "KICK" -> 10;
             case "UNBAN", "UNMUTE", "IPUNBAN" -> -20;
             case "BANEVADING" -> 150;
+            case "DATAWIPE" -> 0;
             default -> 10;
         };
     }

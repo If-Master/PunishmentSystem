@@ -1,11 +1,13 @@
 name: PunishmentSystem
-version: "1.1.0"
+version: "1.2.1"
 main: me.kanuunankuulaspluginsadmingui.punishmentgui.PunishmentGuiPlugin
-api-version: '1.20'
+api-version: '1.21'
 description: "Custom punishment system With integrations for other plugins"
 website: https://discord.gg/VG9GHjABAa
 softdepend: [Essentials, LiteBans, AdvancedBan]
 folia-supported: true
+libraries:
+  - net.dv8tion:JDA:5.6.1
 
 commands:
   punish:
@@ -19,6 +21,63 @@ commands:
     usage: /<command> <player|top|set|reset>
     permission: punishmentsystem.points
     aliases: [ppoints, punishpoints]
+
+  ban:
+    description: Ban a player
+    usage: /<command> <player> [reason]
+    permission: punishmentsystem.ban
+
+  tempban:
+    description: Temporarily ban a player
+    usage: /<command> <player> <duration> [reason]
+    permission: punishmentsystem.tempban
+  unban:
+    description: Unban a player
+    usage: /<command> <player>
+    aliases: [ pardon ]
+    permission: punishmentsystem.unban
+
+  mute:
+    description: Mute a player
+    usage: /<command> <player> [reason]
+    permission: punishmentsystem.mute
+
+  tempmute:
+    description: Temporarily mute a player
+    usage: /<command> <player> <duration> [reason]
+    permission: punishmentsystem.mute
+
+  unmute:
+    description: Unmute a player
+    usage: /<command> <player>
+    permission: punishmentsystem.unmute
+
+  kick:
+    description: Kick a player
+    usage: /<command> <player> [reason]
+    permission: punishmentsystem.kick
+
+  banip:
+    description: Ban an IP address
+    usage: /<command> <ip|player> [reason]
+    aliases: [ ban-ip ]
+    permission: punishmentsystem.banip
+
+  unbanip:
+    description: Unban an IP address
+    usage: /<command> <ip>
+    aliases: [ pardon-ip ]
+    permission: punishmentsystem.unbanip
+
+  banlist:
+    description: List active bans
+    usage: /<command>
+    permission: punishmentsystem.banlist
+
+  mutelist:
+    description: List active mutes
+    usage: /<command>
+    permission: punishmentsystem.mutelist
 
 permissions:
   punishmentsystem.database:
@@ -34,6 +93,10 @@ permissions:
 
   punishmentsystem.ban:
     description: Allows banning players
+    default: op
+
+  punishmentsystem.unmute:
+    description: Allows unmuting
     default: op
 
   punishmentsystem.tempban:
@@ -60,6 +123,10 @@ permissions:
     description: Bypass all punishments
     default: false
 
+  punishmentsystem.banlist:
+    description: Allows reading of the banlist
+    default: op
+
   punishmentsystem.reload:
     description: Allows reloading the plugin
     default: op
@@ -71,6 +138,10 @@ permissions:
   punishmentsystem.admin:
     description: Full admin access
     default: op
+    children:
+      punishmentsystem.wipe: true
+      punishmentsystem.silent: true
+      punishmentsystem.duration.override: true
 
   punishmentsystem.points:
     description: View punishment points
@@ -82,4 +153,28 @@ permissions:
 
   punishmentsystem.alerts:
     description: Receive point threshold alerts
+    default: op
+
+  punishmentsystem.wipe:
+    description: Wipe a player's world data (inventory, stats, advancements) and restore it
+    default: op
+
+  punishmentsystem.silent:
+    description: Punish silently - announcement is only shown to staff
+    default: op
+
+  punishmentsystem.unbanip:
+    description: Unban IP of user
+    default: op
+
+  punishmentsystem.banip:
+    description: Bans the ip of the user
+    default: op
+
+  punishmentsystem.mutelist:
+    description: Allows reading of the mutelist
+    default: op
+
+  punishmentsystem.duration.override:
+    description: Type a custom duration in the punishment dialog
     default: op

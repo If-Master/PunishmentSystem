@@ -406,7 +406,7 @@ public class Gui implements Listener {
         if (session == null) return;
 
         if (displayName.equals(ChatColor.GOLD + "Mute Player")) {
-            if (player.hasPermission("punishmentsystem.ban")) {
+            if (player.hasPermission("punishmentsystem.mute")) {
                 session.punishmentType = "MUTE";
                 openReasonGUI(player);
             } else {

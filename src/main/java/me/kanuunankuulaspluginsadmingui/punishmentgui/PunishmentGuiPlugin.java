@@ -168,7 +168,7 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
         public String timestamp;
         public boolean active;
 
-        public String caseId;  
+        public String caseId;
 
         public PunishmentRecord(String playerName, String playerUUID, String punishmentType,
                                 String reason, String duration, String staffMember,
@@ -183,7 +183,7 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
             this.playerIP = playerIP;
             this.timestamp = LocalDateTime.now().toString();
             this.active = true;
-            this.caseId = null;  
+            this.caseId = null;
         }
 
         public String getCaseId() {
@@ -613,11 +613,17 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
 
             int registered = 0;
             for (String cmd : commands) {
-                if (getCommand(cmd) != null) {
-                    getCommand(cmd).setExecutor(commandHandler);
-                    registered++;
-                }
+//                if (getCommand(cmd) != null) {
+//                    getCommand(cmd).setExecutor(commandHandler);
+//                    registered++;
+//                }
+            org.bukkit.command.PluginCommand pc = getCommand(cmd);
+            if (pc != null && pc.getName().equalsIgnoreCase(cmd)) {
+                pc.setExecutor(commandHandler);
+                registered++;
             }
+
+        }
 
             logger.info("Registered " + registered + " built-in punishment commands");
 
@@ -630,8 +636,6 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
         if (!builtInSystemActive || databaseManager == null) return;
 
         try {
-            // Active punishments are now stored in the database
-            // This method is kept for compatibility but doesn't need to do file operations
             logger.fine("Active punishments saved to database");
 
         } catch (Exception e) {
@@ -650,8 +654,6 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
     }
 
     private void loadActivePunishments() {
-        // Active punishments are now loaded from database on-demand
-        // No need to load .dat files
         try {
             logger.info("Active punishments system initialized (database-backed)");
         } catch (Exception e) {
@@ -661,12 +663,11 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
 
     public static void loadReasonDurations() {
         FileConfiguration config = getInstance().getConfig();
+        boolean changed = false;
 
         for (String reason : banReasons) {
             String path = "ban-reason-durations." + reason.replace(" ", "_").replace("/", "_");
-            if (!config.contains(path)) {
-                config.set(path, "3d");
-            }
+            if (!config.contains(path)) { config.set(path, "3d"); changed = true; }
             banReasonDurations.put(reason, config.getString(path));
         }
 
@@ -677,19 +678,16 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
 
         for (String reason : banReasons) {
             String path = "mute-reason-durations." + reason.replace(" ", "_").replace("/", "_");
-            if (!config.contains(path)) {
-                config.set(path, muteDefaults.getOrDefault(reason, "1d"));
-            }
+            if (!config.contains(path)) { config.set(path, "3d"); changed = true; }
             muteReasonDurations.put(reason, config.getString(path));
         }
 
-        getInstance().saveConfig();
+        if (changed) getInstance().saveConfig();
     }
 
     public static void validateAndUpdatePunishmentStatus() {
         try {
             if (databaseManager != null) {
-                // Database automatically maintains punishment status
                 logger.fine("Punishment status validation completed");
             }
         } catch (Exception e) {
@@ -705,27 +703,31 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
         logger.info("Started punishment status validation task (runs every 5 minutes)");
     }
 
-    // ==================== LIFECYCLE METHODS ====================
 
     @Override
     public void onEnable() {
         instance = this;
         logger = getLogger();
+
+        saveDefaultConfig();
+        reloadConfig();
+
         getServer().getPluginManager().registerEvents(this, this);
 
-        getLogger().info("Punishmentsystem has been updated a lot, so please check this website for the config.yml");
-        getLogger().info("https://sites.google.com/view/ifmasters-plugins/mc-plugins/configs/punishment-system");
+        getLogger().info("Punishmentsystem has been updated a lot");
         CommandsEvents commandEvents = new CommandsEvents();
         getServer().getPluginManager().registerEvents(commandEvents, this);
         getServer().getPluginManager().registerEvents(new Gui(), this);
+        getServer().getPluginManager().registerEvents(new PunishmentScreenListener(), this);
         getCommand("punish").setExecutor(commandEvents);
 
+        getDataFolder().mkdirs();
         databaseManager = new DatabaseManager(this);
 
         PointsManager.ensureConfigDefaults(getConfig());
-        saveDefaultConfig();
         loadBanReasons();
         loadReasonDurations();
+        MessageManager.load(this);
         try {
             databaseManager.connect();
             getLogger().info("✓ Database connected successfully");
@@ -756,6 +758,7 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
 
         startMemoryCleanup();
         startDatabaseBackups();
+        FoliaUtils.runAsync(this, PlayerDataWiper::cleanOldBackups);
 
         getLogger().info("PunishmentSystem has been enabled!");
         logger.info("Punishment GUI Plugin enabled with database storage!");
@@ -863,7 +866,6 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
                 String.join(", ", suspiciousPlayers));
     }
 
-    // ==================== UTILITY METHODS ====================
 
     public static long parseDuration(String duration) {
         if (duration == null || duration.isEmpty()) return 0;
@@ -950,6 +952,7 @@ public class PunishmentGuiPlugin extends JavaPlugin implements Listener, Command
         saveConfig();
         loadBanReasons();
         loadReasonDurations();
+        MessageManager.load(this);
 
         getLogger().info("Configuration reloaded with points system");
     }

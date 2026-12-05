@@ -49,7 +49,9 @@ public class DatabaseInitialization {
             plugin.getLogger().info("✓ Database connected successfully!");
             plugin.getLogger().info("Database location: " +
                     plugin.getDataFolder().getAbsolutePath() + "/punishments.db");
+//            plugin.getLogger().info("Database encryption: ENABLED (AES-256)");
 
+            // Auto-migrate from old .dat files if enabled
             if (plugin.getConfig().getBoolean("database.migration.auto-migrate-from-files", true)) {
                 migrateOldData(plugin, dbManager);
             }
@@ -160,7 +162,7 @@ public class DatabaseInitialization {
             byte[] decryptedData = decryptCipher.get().doFinal(decodedData);
             return new String(decryptedData, StandardCharsets.UTF_8);
         } catch (BadPaddingException e) {
-            return null; // Failed to decrypt - possibly corrupted or wrong key
+            return null;
         } catch (Exception e) {
             return null;
         }

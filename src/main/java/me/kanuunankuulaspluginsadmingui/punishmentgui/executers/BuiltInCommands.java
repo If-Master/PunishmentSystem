@@ -13,8 +13,31 @@ import static me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.Log.*;
 
 public class BuiltInCommands implements CommandExecutor {
 
+    private static final ThreadLocal<Boolean> FROM_GUI = ThreadLocal.withInitial(() -> false);
+
+    private static void logPunishment(String player, String type, String reason, String duration, String staff) {
+        if (FROM_GUI.get()) return;
+        me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.Log.logPunishment(player, type, reason, duration, staff);
+    }
+
+    private static void announce(String message) {
+        if (!FROM_GUI.get()) Bukkit.broadcastMessage(message);
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        boolean fromGui = sender instanceof org.bukkit.command.ConsoleCommandSender
+                && args.length > 0
+                && Punishments.consumeGuiOrigin(args[0]);
+        FROM_GUI.set(fromGui);
+        try {
+            return route(sender, command, args);
+        } finally {
+            FROM_GUI.remove();
+        }
+    }
+
+    private boolean route(CommandSender sender, Command command, String[] args) {
         if (!builtInSystemActive) return false;
 
         String cmd = command.getName().toLowerCase();
@@ -87,7 +110,7 @@ public class BuiltInCommands implements CommandExecutor {
         saveActivePunishments();
         logPunishment(targetName, "BAN", reason, "Permanent", sender.getName());
 
-        Bukkit.broadcastMessage(ChatColor.RED + targetName + " has been permanently banned by " + sender.getName() + " for: " + reason);
+        announce(ChatColor.RED + targetName + " has been permanently banned by " + sender.getName() + " for: " + reason);
 
         return true;
     }
@@ -138,7 +161,7 @@ public class BuiltInCommands implements CommandExecutor {
         saveActivePunishments();
         logPunishment(targetName, "TEMPBAN", reason, durationStr, sender.getName());
 
-        Bukkit.broadcastMessage(ChatColor.RED + targetName + " has been temporarily banned by " + sender.getName() + " for " + durationStr + ": " + reason);
+        announce(ChatColor.RED + targetName + " has been temporarily banned by " + sender.getName() + " for " + durationStr + ": " + reason);
 
         return true;
     }
@@ -326,7 +349,7 @@ public class BuiltInCommands implements CommandExecutor {
 
         logPunishment(targetName, "KICK", reason, "Instant", sender.getName());
 
-        Bukkit.broadcastMessage(ChatColor.YELLOW + targetName + " has been kicked by " + sender.getName() + " for: " + reason);
+        announce(ChatColor.YELLOW + targetName + " has been kicked by " + sender.getName() + " for: " + reason);
 
         return true;
     }

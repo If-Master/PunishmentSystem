@@ -26,6 +26,12 @@ import static me.kanuunankuulaspluginsadmingui.punishmentgui.gui.Gui.*;
 import static me.kanuunankuulaspluginsadmingui.punishmentgui.gui.HistoryGui.*;
 import static org.bukkit.ChatColor.GRAY;
 
+import me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.MessageManager;
+import me.kanuunankuulaspluginsadmingui.punishmentgui.Utils.PlayerDataWiper;
+import me.kanuunankuulaspluginsadmingui.punishmentgui.executers.PunishRequest;
+import me.kanuunankuulaspluginsadmingui.punishmentgui.executers.Punishments;
+import me.kanuunankuulaspluginsadmingui.punishmentgui.gui.MenuRouter;
+
 public class CommandsEvents implements Listener, CommandExecutor {
 
     private static final java.util.Set<String> MONITORED_COMMANDS = new java.util.HashSet<>(
@@ -600,14 +606,75 @@ public class CommandsEvents implements Listener, CommandExecutor {
                     });
                     return true;
 
+                case "wipe": {
+                    if (!player.hasPermission("punishmentsystem.wipe") || !PlayerDataWiper.isEnabled()) {
+                        MessageManager.send(player, "staff.no-wipe-permission");
+                        return true;
+                    }
+                    if (args.length < 2) {
+                        MessageManager.send(player, "wipe.usage");
+                        return true;
+                    }
+                    String wipeTarget = args[1];
+                    PunishRequest wipeReq = new PunishRequest(wipeTarget);
+                    wipeReq.type = "WIPE";
+                    wipeReq.wipe = true;
+                    if (MenuRouter.useDialogs(player)) {
+                        // dialog shows the confirmation (with "type the name to confirm")
+                        executeWithPlayer(getInstance(), player, p -> me.kanuunankuulaspluginsadmingui.punishmentgui.dialog.PunishDialogs.openConfirm(p, wipeReq, null));
+                    } else if (args.length >= 3 && args[2].equalsIgnoreCase("confirm")) {
+                        Punishments.execute(player, wipeReq);
+                    } else {
+                        MessageManager.send(player, "wipe.confirm-hint", "player", wipeTarget);
+                    }
+                    return true;
+                }
+
+                case "restore": {
+                    if (!player.hasPermission("punishmentsystem.wipe") || !PlayerDataWiper.isEnabled()) {
+                        MessageManager.send(player, "staff.no-wipe-permission");
+                        return true;
+                    }
+                    if (args.length < 2) {
+                        MessageManager.send(player, "wipe.restore-usage");
+                        return true;
+                    }
+                    final String restoreTarget = args[1];
+                    final boolean force = args.length >= 3 && args[2].equalsIgnoreCase("force");
+                    runAsync(getInstance(), () -> {
+                        try {
+                            int n = PlayerDataWiper.restoreLatest(restoreTarget, force);
+                            if (n < 0) {
+                                MessageManager.send(player, "wipe.no-backup", "player", restoreTarget);
+                            } else {
+                                MessageManager.send(player, "wipe.restored", "player", restoreTarget, "count", String.valueOf(n));
+                            }
+                        } catch (Exception e) {
+                            MessageManager.send(player, "wipe.restore-failed", "error", String.valueOf(e.getMessage()));
+                        }
+                    });
+                    return true;
+                }
+
+                case "menu":
+                    executeWithPlayer(getInstance(), player, p -> MenuRouter.open(p));
+                    return true;
+
                 case "help":
                     showHelpMenu(player);
                     return true;
             }
+
+            // /punish <player> jumps straight to the action menu for that player
+            if (PunishmentGuiPlugin.isValidPlayer(args[0])) {
+                final String quickTarget = args[0];
+                executeWithPlayer(getInstance(), player, p -> MenuRouter.openFor(p, quickTarget));
+                return true;
+            }
         }
 
         executeWithPlayer(getInstance(), player, p -> {
-            openPlayerListGUI(p);
+            MenuRouter.open(p);
         });
         return true;
     }
@@ -626,6 +693,13 @@ public class CommandsEvents implements Listener, CommandExecutor {
                         .append(" - Look up case by ID\n")
                         .append(ChatColor.YELLOW).append("/punish cases <player>").append(ChatColor.WHITE)
                         .append(" - View player's case IDs\n");
+            }
+
+            if (p.hasPermission("punishmentsystem.wipe") && PlayerDataWiper.isEnabled()) {
+                help.append(ChatColor.YELLOW).append("/punish wipe <player>").append(ChatColor.WHITE)
+                        .append(" - Wipe a player's world data\n")
+                        .append(ChatColor.YELLOW).append("/punish restore <player>").append(ChatColor.WHITE)
+                        .append(" - Restore the last wiped data\n");
             }
 
             if (p.hasPermission("punishmentsystem.reload")) {
